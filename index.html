@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cell Lab Arcade</title>
+<meta name="claude:search" content="A biology game arcade covering cell division, the cell cycle, mitosis, meiosis, Mendelian genetics, Punnett squares and human pedigrees. Players work through a hands-on mini game for each process and take quizzes that add points for right answers and take points away for wrong ones. Teachers and students can add, edit and delete quiz questions. Looks like a colourful microscope-stain themed game board in purple and pink.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7fc,#140e1e);--card:light-dark(#ffffff,#211932);--ink:light-dark(#1d1430,#f2ebf8);--mute:light-dark(#62577a,#b5a9c9);--pur:light-dark(#4b2d8f,#a68cf2);--deep:light-dark(#2e1a5e,#24164a);--pink:light-dark(#e0457b,#ff7aa6);--pinkL:light-dark(#fde3ec,#3b1d2c);--purL:light-dark(#ece6fb,#2c2247);--sun:#ffc93c;--ok:light-dark(#178a5c,#45d49a);--no:light-dark(#cc2f3c,#ff6b77);--line:light-dark(#e6deef,#3a2f50);--cell:light-dark(#fff0f5,#2b1b2c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.08;margin:0 0 .4em;font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+.btn{background:var(--pur);color:#fff;border:0;border-radius:12px;padding:11px 18px;min-height:44px;font-weight:800}
+.btn{color:light-dark(#fff,#140e1e)}
+.btn.alt{background:var(--purL);color:var(--ink)}.facts .btn.alt{background:var(--card)}.btn.pk{background:var(--pink)}
+.ok{color:var(--ok);font-weight:800}.no{color:var(--no);font-weight:800}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<style>
+header{background:var(--deep);color:#fff;position:sticky;top:0;z-index:20}
+header .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:10px}
+header a.brand{color:#fff;text-decoration:none;display:flex;align-items:center;gap:10px;margin-right:auto}
+header a.brand b{font:600 24px Fredoka,sans-serif}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{color:#e9defc;text-decoration:none;padding:8px 12px;border-radius:10px;font-weight:700;font-size:15px}
+nav a.on,nav a:hover{background:#ffffff22;color:#fff}
+.hud{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{background:#ffffff1c;border-radius:999px;padding:6px 12px;font-weight:800;font-size:14px;white-space:nowrap}
+.pill.score{background:var(--sun);color:#2a1a00;font-size:17px}
+.float{position:fixed;z-index:99;font:700 22px Fredoka,sans-serif;pointer-events:none;animation:up 1s ease-out forwards}
+@keyframes up{to{transform:translateY(-60px);opacity:0}}
+</style>
+<header><div class="wrap">
+<a class="brand" href="#"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><circle cx="13" cy="20" r="11" fill="#ff7aa6"/><circle cx="27" cy="20" r="11" fill="#a68cf2" opacity=".9"/><path d="M10 14q3 6 0 12M16 14q-3 6 0 12M24 14q3 6 0 12M30 14q-3 6 0 12" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><b>Cell Lab Arcade</b></a>
+<nav id="nav"></nav>
+<div class="hud"><button class="pill" id="hUser" style="border:0;color:#fff;min-height:36px">Sign in</button><span class="pill score" id="hScore">0 pts</span><span class="pill" id="hStreak">Streak 0</span><span class="pill" id="hAcc">0 ✓ · 0 ✗</span></div>
+</div></header>
+<style>
+main{padding-bottom:60px}
+.hero{background:var(--deep);color:#fff;padding:26px 0 34px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center}
+.hero h1{font-size:clamp(32px,5vw,52px);color:#fff}
+.hero p{color:#e3d8f7;max-width:60ch;font-size:17px}
+.hero svg{width:100%;height:auto}
+@media(max-width:760px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+.lessons{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:-18px}
+.ltile{background:var(--card);border-radius:20px;padding:18px;text-decoration:none;color:var(--ink);box-shadow:0 6px 22px #2e1a5e1f;display:flex;flex-direction:column;gap:8px;border:2px solid transparent}
+.ltile:hover{border-color:var(--pink)}
+.ltile svg{width:100%;height:120px;background:var(--purL);border-radius:14px}
+.ltile h2{font-size:22px;margin:4px 0 0}
+.ltile small{color:var(--mute);font-weight:700}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pink)}
+.top{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:22px 0 12px}
+.top h1{font-size:clamp(28px,4vw,44px);margin-right:auto}
+.crumb{color:var(--pur);font-weight:800;text-decoration:none;display:inline-block;margin-top:18px}
+.procs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.proc{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;text-decoration:none;color:var(--ink);display:flex;flex-direction:column;gap:6px}
+.proc:hover{border-color:var(--pur)}
+.proc b{font:600 19px Fredoka,sans-serif}.proc span{color:var(--mute);font-size:15px}
+.proc em{font-style:normal;font-size:13px;font-weight:800;color:var(--pink)}
+.ppage{display:grid;grid-template-columns:minmax(0,290px) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:820px){.ppage{grid-template-columns:minmax(0,1fr)}.ppage aside{order:2}}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:center}@media(max-width:640px){.two{grid-template-columns:minmax(0,1fr)}header{position:static}}
+.facts{background:var(--purL);border-radius:18px;padding:16px 18px}
+.facts h3{font-size:18px}.facts ul{margin:0;padding-left:20px}.facts li{margin:5px 0;font-size:15px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;min-height:44px;font-weight:800}
+.tabs button.on{background:var(--pur);border-color:var(--pur);color:light-dark(#fff,#140e1e)}
+.tabs button.q{border-color:var(--pink);color:var(--pink)}.tabs button.q.on{background:var(--pink);color:#fff}
+.stage{background:var(--card);border-radius:20px;padding:18px;box-shadow:0 6px 22px #2e1a5e14;min-height:320px}
+.prompt{margin:0 0 12px;font-size:17px}
+.prog{font-weight:800;color:var(--mute);font-size:14px;margin-bottom:6px}
+.slots{list-style:none;padding:0;margin:0 0 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;counter-reset:s}
+.slots li{counter-increment:s;border:2px dashed var(--line);border-radius:12px;min-height:48px;padding:10px 10px 10px 36px;position:relative;font-weight:700;font-size:15px}
+.slots li::before{content:counter(s);position:absolute;left:10px;top:10px;font-weight:800;color:var(--mute)}
+.slots li.on{border-style:solid;border-color:var(--ok);background:light-dark(#e7f7ef,#14352a)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--pinkL);border:2px solid var(--pink);border-radius:12px;padding:10px 14px;min-height:44px;font-weight:800}
+.shake{animation:sh .4s}@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.citem{font:600 clamp(19px,2.6vw,24px) Fredoka,sans-serif;background:var(--cell);border:2px solid var(--pink);border-radius:16px;padding:22px;text-align:center;margin:8px 0 14px}
+.bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.bin{background:var(--purL);border:2px solid var(--pur);border-radius:14px;padding:12px;min-height:56px;font-weight:800}
+.bin:hover{background:var(--pur);color:light-dark(#fff,#140e1e)}
+.fb{margin-top:12px;min-height:28px}
+.qh{font-size:18px;font-weight:700;margin-bottom:12px}
+.qh svg{display:block;max-width:420px;width:100%;margin:0 auto 10px;height:auto}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;min-height:48px;font-weight:700}
+.opt:hover:not(:disabled){border-color:var(--pur)}
+.opt.right{border-color:var(--ok);background:light-dark(#e7f7ef,#14352a)}.opt.wrong{border-color:var(--no);background:light-dark(#fdeaea,#3a171b)}
+.done{background:var(--purL);border-radius:16px;padding:18px;font-size:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+svg text{font-family:Nunito,sans-serif;fill:var(--ink)}
+.big{font-size:20px;padding:14px 26px}
+</style>
+<main id="app"></main>
+<script>{
+// ---------- Lessons, processes and key facts (from the four slide decks) ----------
+const LESSONS=[
+{id:'cell',name:'Cell reproduction & division',short:'Cell division',procs:[
+ {id:'size',name:'Cell size limits',blurb:'Grow a cell and divide it before its surface-area-to-volume ratio gets too small.',facts:['Small cells have a large surface area to volume ratio, so substances move in and out easily.','As a cell grows, volume increases faster than surface area.','Once a cell is too big it can no longer transport materials efficiently, so it divides.']},
+ {id:'pack',name:'DNA packaging',blurb:'Put DNA, nucleosomes, chromatin and chromosomes in order of size.',facts:['Negative phosphate groups in DNA are attracted to positive histone proteins, forming nucleosomes.','Nucleosomes group into chromatin fibres, which supercoil into a chromosome.','Chromatin is the relaxed form of DNA; chromosomes are the condensed form seen in mitosis.']},
+ {id:'divide',name:'Why & which cells divide',blurb:'Decide which cells can divide and why cells divide at all.',facts:['Cells divide to replace old and damaged cells, for growth and for reproduction.','Nerve cells (no centriole), red blood cells (no nucleus) and muscle cells cannot divide.','Cells that cannot divide stop at the first stage of the cycle, G1.']},
+ {id:'cycle',name:'The cell cycle',blurb:'Explore the cycle wheel, then sort each event into its phase.',facts:['The cell cycle is the process from one cell division to the next.','Interphase (G1, S, G2) is the longest phase; most human cells finish a cycle in about 24 hours.','G1: growth and organelle copying. S: DNA replication. G2: final preparation and energy storage.','M phase: mitosis (nucleus divides) and cytokinesis (cytoplasm divides).']},
+ {id:'mitosis',name:'Mitosis (PMAT)',blurb:'Watch each stage, order the stages, match events and name stages under the microscope.',facts:['Prophase: chromosomes appear as two sister chromatids, spindle fibres appear, nuclear membrane disappears.','Metaphase: chromosomes line up in the middle; spindle fibres attach to centromeres.','Anaphase: centromeres divide and chromatids are pulled to opposite poles.','Telophase: reversed prophase. Then cytokinesis forms two identical daughter cells.']},
+ {id:'regulate',name:'Cyclins & checkpoints',blurb:'Switch on CDKs with cyclins, then act as the checkpoint safety inspector.',facts:['Cyclins are proteins whose levels rise and fall during the cycle.','CDKs (cyclin-dependent kinases) are enzymes that are only active when bound to a cyclin.','Cyclins rise → activate CDKs → push the cell into the next stage.','Checkpoints monitor the cycle and stop it if something is wrong.']},
+ {id:'cancer',name:'Apoptosis & cancer',blurb:'Sort examples into apoptosis, cancer or normal control.',facts:['Apoptosis is programmed cell death: cells shrink and shrivel in a controlled way.','Examples: cells between developing fingers and toes; leaves falling in autumn.','Cancer is uncontrolled growth and division when cells stop responding to cycle controls.','Mutations cause cancer; carcinogens raise the risk. Several DNA changes are needed, so risk increases with age.']}
+]},
+{id:'meiosis',name:'Meiosis & sexual reproduction',short:'Meiosis',procs:[
+ {id:'number',name:'Haploid & diploid',blurb:'Do the chromosome maths for meiosis and fertilization.',facts:['Somatic (body) cells are diploid, 2n. In humans 2n = 46.','Gametes (sperm and ova) are haploid, n. In humans n = 23.','Meiosis reduces the chromosome number; fertilization restores it.']},
+ {id:'sex',name:'Homologous & sex chromosomes',blurb:'Combine egg and sperm and predict the baby’s sex chromosomes.',facts:['Homologous chromosomes: same length, same centromere position, genes for the same traits; one from each parent.','Autosomes are pairs 1–22; the 23rd pair are the sex chromosomes.','XX is female, XY is male. The egg always carries X; the sperm carries X or Y.']},
+ {id:'stages',name:'Stages of meiosis',blurb:'Order all eight stages and match events to them.',facts:['Meiosis I separates homologous pairs (2n → n). Meiosis II separates sister chromatids (n → n), just like mitosis.','Prophase I: homologues pair into tetrads (synapsis) and cross over.','Metaphase I: tetrads line up on the plate. Anaphase I: homologues move to the poles.','There is no DNA replication before meiosis II. Four haploid cells are produced.']},
+ {id:'cross',name:'Crossing over',blurb:'Place the chiasma to build the recombinant chromatid you are asked for.',facts:['Crossing over happens in prophase I between non-sister chromatids of homologous chromosomes.','Segments break and reattach; the crossing sites are called chiasmata.','It creates new allele combinations, so offspring vary.']},
+ {id:'assort',name:'Independent assortment',blurb:'Flip homologous pairs on the metaphase plate to discover every possible gamete.',facts:['In metaphase I, each homologous pair lines up facing the poles at random.','n pairs give 2ⁿ possible gamete combinations: humans, 2²³ ≈ 8.4 million.','Sources of variation: independent assortment, crossing over and random fertilization.']},
+ {id:'compare',name:'Mitosis vs meiosis',blurb:'Sort each feature into mitosis, meiosis or both.',facts:['Mitosis: 1 division, 2 identical cells, 2n → 2n, growth and repair, no crossing over.','Meiosis: 2 divisions, 4 different cells, 2n → n, makes gametes, crossing over.']},
+ {id:'nondis',name:'Nondisjunction',blurb:'Read karyotypes and work out what happens when chromosomes fail to separate.',facts:['Nondisjunction: chromosomes or sister chromatids fail to separate properly.','It gives extra or missing copies of a chromosome in the offspring.','Down syndrome: trisomy 21. Turner syndrome: one X (45, X). Klinefelter syndrome: XXY.']},
+ {id:'stem',name:'Stem cells & differentiation',blurb:'Sort embryonic stem cells, adult stem cells and specialised cells.',facts:['Differentiation: an unspecialised cell develops into a specialised cell with a defined structure and function.','Embryonic stem cells form after a sperm fertilizes an egg and can become many cell types.','Adult stem cells are found in tissues and can maintain and repair them.']}
+]},
+{id:'mendel',name:'Mendelian genetics',short:'Mendel',procs:[
+ {id:'vocab',name:'Genetics vocabulary',blurb:'Match each genetics term to its meaning.',facts:['Trait: a characteristic passed from parent to offspring. Heredity: the passing of traits. Genetics: the study of heredity.','A gene is a section of a chromosome for one trait; alleles are its different forms.','Genotype: the allele pair. Phenotype: the observable appearance.']},
+ {id:'peas',name:'Mendel’s peas',blurb:'Pick out the reasons Mendel chose pea plants and how he pollinated them.',facts:['Gregor Mendel, an Austrian monk, is the father of modern genetics.','Peas reproduce quickly, have easy-to-see traits, many seeds, and flowers with both male and female parts.','He could control which plants reproduced: self-pollination or cross-pollination. He studied seven traits.']},
+ {id:'gens',name:'P, F1 & F2 generations',blurb:'Cross true-breeding plants, predict F1 and F2, then grow the plants.',facts:['P generation: true-breeding parents, e.g. yellow × green seeds.','F1: all yellow — the green trait disappears (recessive).','F2: the green trait reappears in a 3 : 1 ratio. Larger samples come closer to the predicted ratio.']},
+ {id:'geno',name:'Genotype & phenotype',blurb:'Read genotypes and decide the phenotype and whether they are homozygous or heterozygous.',facts:['Dominant allele: capital letter (Y). Recessive: lower case (y).','Homozygous: two of the same allele (YY or yy). Heterozygous: two different (Yy).','In heterozygotes the dominant trait shows and the recessive is masked.']},
+ {id:'punnett',name:'Punnett squares',blurb:'Fill in a Punnett square, then choose the phenotype ratio.',facts:['A Punnett square predicts offspring genotypes and phenotypes for one generation.','Monohybrid cross Ff × Ff: genotype ratio 1 : 2 : 1, phenotype ratio 3 : 1.']},
+ {id:'laws',name:'Mendel’s laws',blurb:'Sort statements into the law of segregation or independent assortment.',facts:['Law of segregation: the two alleles for a trait separate during meiosis and unite again at fertilization.','Law of independent assortment: genes on separate chromosomes sort independently; each combination is equally likely.']},
+ {id:'dihybrid',name:'Dihybrid crosses',blurb:'Work out gametes, then hunt phenotypes in the 16-square YyRr × YyRr grid.',facts:['A dihybrid cross follows two traits at once.','Each YyRr parent makes four gamete types: YR, Yr, yR, yr.','YyRr × YyRr gives a 9 : 3 : 3 : 1 phenotype ratio.']}
+]},
+{id:'human',name:'Patterns of human inheritance',short:'Human inheritance',procs:[
+ {id:'test',name:'Test cross',blurb:'Find the hidden genotype of a black guinea pig by breeding it with a white one.',facts:['A test cross crosses an individual showing the dominant trait with a homozygous recessive one.','All dominant offspring suggests BB; a 1 : 1 ratio (any recessive offspring) shows Bb.']},
+ {id:'pedigree',name:'Pedigrees',blurb:'Learn the symbols, then read family trees to find the inheritance pattern.',facts:['A pedigree is a family tree that shows a trait across generations.','Square = male, circle = female, filled = affected, half-filled = carrier.','Recessive: two unaffected parents can have an affected child (both carriers).','Dominant: does not skip generations; unaffected parents cannot have an affected child.']},
+ {id:'disorders',name:'Genetic disorders',blurb:'Sort disorders into recessive, dominant or chromosome-number disorders.',facts:['Recessive: cystic fibrosis (thick mucus clogs lungs and pancreas), Tay-Sachs.','Dominant: Huntington’s disease (nervous system), polydactyly (extra fingers or toes).','Chromosome number (nondisjunction): Down, Turner and Klinefelter syndromes.']}
+]}];
+
+// ---------- Default quiz bank: [lesson, process, question, options, correct index, explanation] ----------
+const DQ=[
+['cell','size','Which is a reason why cells remain small?',['A small cell has a large surface area to volume ratio, so materials move efficiently','Small cells contain more DNA','Small cells never need nutrients','Large cells cannot have a nucleus'],0,'Small cells exchange materials and communicate more efficiently.'],
+['cell','size','As a cell grows larger, its surface-area-to-volume ratio…',['Decreases','Increases','Stays the same','Doubles'],0,'Volume grows with the cube of size, surface area only with the square.'],
+['cell','size','A cube-shaped cell is 2 µm wide. What is its SA : V ratio?',['3 : 1','1 : 1','6 : 1','2 : 1'],0,'SA = 6 × 2² = 24, V = 2³ = 8, so 24 : 8 = 3 : 1.'],
+['cell','pack','What is chromatin?',['The relaxed form of DNA','A condensed chromosome','A spindle fibre','A type of cyclin'],0,'Chromatin is long, thin DNA strands; it condenses into chromosomes before division.'],
+['cell','pack','DNA wraps around positively charged ___ to form nucleosomes.',['Histone proteins','Cyclins','Centrioles','Ribosomes'],0,'Negative phosphate groups attract the positive histones.'],
+['cell','pack','Which order goes from smallest to largest?',['DNA → chromatin → chromosome → nucleus → cell','Chromosome → DNA → chromatin → cell → nucleus','Cell → nucleus → chromosome → chromatin → DNA','Chromatin → DNA → nucleus → chromosome → cell'],0,'DNA packs into chromatin, chromatin into chromosomes, chromosomes sit in the nucleus inside the cell.'],
+['cell','divide','Which is NOT a reason why cells divide?',['To make one giant cell with more volume','To replace old and damaged cells','For growth','For reproduction'],0,'Division keeps cells small; it never makes a giant cell.'],
+['cell','divide','Which cell cannot divide because it has no nucleus?',['Red blood cell','Nerve cell','Skin cell','Root tip cell'],0,'Red blood cells lose their nucleus; nerve cells lack a centriole.'],
+['cell','divide','Cells that cannot divide stop growing at which stage?',['G1','S','G2','Metaphase'],0,'They stay in the first gap phase, G1.'],
+['cell','cycle','Which describes the activities of a cell that include cellular growth and cell division?',['The cell cycle','Apoptosis','Fertilization','Crossing over'],0,'The cell cycle runs from one division to the next.'],
+['cell','cycle','In which phase does a cell spend most of its life?',['Interphase','Prophase','Anaphase','Cytokinesis'],0,'Interphase (G1, S, G2) is the longest phase.'],
+['cell','cycle','DNA is copied during…',['S phase','G1 phase','G2 phase','Cytokinesis'],0,'S stands for synthesis: each chromosome becomes two sister chromatids.'],
+['cell','cycle','Most dividing human cells complete the cell cycle in about…',['24 hours','8 minutes','1 year','1 hour'],0,'It varies by cell type, but about 24 hours is typical.'],
+['cell','mitosis','What is the correct order of mitosis?',['Prophase, metaphase, anaphase, telophase','Metaphase, prophase, telophase, anaphase','Anaphase, prophase, metaphase, telophase','Prophase, anaphase, metaphase, telophase'],0,'Remember PMAT.'],
+['cell','mitosis','In which stage do chromosomes line up in the middle of the cell?',['Metaphase','Prophase','Anaphase','Telophase'],0,'Metaphase: middle. Spindle fibres attach to the centromeres.'],
+['cell','mitosis','Centromeres divide and chromatids move to opposite poles during…',['Anaphase','Metaphase','Telophase','Interphase'],0,'Spindle fibres contract and pull the chromatids apart.'],
+['cell','mitosis','Why is telophase called “reversed prophase”?',['Nuclear membranes re-form and chromosomes uncoil','Chromosomes condense again','DNA is copied again','The spindle forms again'],0,'Everything prophase took apart is rebuilt.'],
+['cell','mitosis','Mitosis produces…',['Two genetically identical daughter cells','Four different haploid cells','Two haploid gametes','One larger cell'],0,'All genes are copied and passed to both daughter cells.'],
+['cell','regulate','What is the role of cyclins in a cell?',['They bind CDKs and signal the cell to move to the next stage','They digest old organelles','They carry oxygen','They form the cell membrane'],0,'Cyclins rise → activate CDKs → push the cell forward.'],
+['cell','regulate','What substances form the combinations that control the stages of the cell cycle?',['Cyclins and cyclin-dependent kinases','DNA and histones','Glucose and oxygen','Chromatin and centrioles'],0,'Different cyclin/CDK pairs control different stages.'],
+['cell','regulate','A CDK becomes active when…',['It binds to a cyclin','The cell dies','The nucleus disappears','DNA is damaged'],0,'CDKs are always present but need a cyclin to switch on.'],
+['cell','regulate','What do cell cycle checkpoints do?',['Monitor the cycle and stop it if something is wrong','Speed up DNA copying','Make new cyclins','Break down the spindle'],0,'They are the cell’s safety inspectors.'],
+['cell','cancer','Which is a characteristic of cancer cells?',['They grow and divide without control','They die by apoptosis','They respond to every checkpoint','They never divide'],0,'Cancer cells stop responding to cycle controls.'],
+['cell','cancer','Which describes apoptosis?',['Programmed, controlled cell death','Uncontrolled cell division','Copying of DNA','Division of the cytoplasm'],0,'Cells shrink and shrivel in a controlled process.'],
+['cell','cancer','Which is an example of apoptosis?',['Cells between developing fingers die','A tumour grows in the lung','DNA is replicated in S phase','A skin cell divides to heal a cut'],0,'This separates the fingers and toes.'],
+['cell','cancer','Why does cancer risk increase with age?',['More than one DNA change is needed to make a cancer cell','Older cells have no DNA','Cyclins stop existing','Apoptosis gets faster'],0,'Mutations build up over time.'],
+['meiosis','number','How many chromosomes are in a human gamete?',['23','46','92','22'],0,'Gametes are haploid (n = 23).'],
+['meiosis','number','Body (somatic) cells are…',['Diploid (2n)','Haploid (n)','Triploid','Gametes'],0,'In humans 2n = 46.'],
+['meiosis','number','Meiosis ___ the chromosome number and fertilization ___ it.',['Reduces; restores','Restores; reduces','Doubles; halves','Keeps; doubles'],0,'2n → n by meiosis, n + n → 2n at fertilization.'],
+['meiosis','number','Cell A has 4 chromosomes and cell D, made from it, has 2. What process made cell D?',['Meiosis','Mitosis','Asexual reproduction','Fusion'],0,'Halving the number is meiosis.'],
+['meiosis','sex','A human male has which sex chromosomes?',['XY','XX','YY','X only'],0,'XX is female, XY is male.'],
+['meiosis','sex','Whose gamete decides the sex of a baby?',['The father’s sperm','The mother’s egg','Both equally','Neither'],0,'Eggs always carry X; sperm carry X or Y.'],
+['meiosis','sex','Which chromosome pairs are autosomes in humans?',['Pairs 1–22','Only pair 23','Pairs 1–23','Only X and Y'],0,'Pair 23 are the sex chromosomes.'],
+['meiosis','sex','Homologous chromosomes have…',['The same length, centromere position and genes for the same traits','Identical alleles always','Different genes','No centromere'],0,'One comes from each parent.'],
+['meiosis','stages','Tetrads form during…',['Prophase I','Metaphase II','Anaphase I','Telophase II'],0,'Homologous chromosomes pair up (synapsis).'],
+['meiosis','stages','Homologous chromosomes separate during…',['Anaphase I','Anaphase II','Prophase II','Metaphase I'],0,'Sister chromatids stay together until anaphase II.'],
+['meiosis','stages','Sister chromatids separate during…',['Anaphase II','Anaphase I','Prophase I','Telophase I'],0,'Meiosis II is just like mitosis.'],
+['meiosis','stages','How many cells does meiosis produce from one cell?',['Four haploid cells','Two diploid cells','Two haploid cells','Four diploid cells'],0,'Two divisions → four haploid cells.'],
+['meiosis','cross','Crossing over happens during…',['Prophase I','Metaphase I','Anaphase II','Interphase'],0,'Homologous chromosomes are paired as tetrads.'],
+['meiosis','cross','What are chiasmata?',['Sites where crossing over happens','Spindle poles','Centromeres of sister chromatids','Sex chromosomes'],0,'Singular: chiasma.'],
+['meiosis','cross','Crossing over swaps segments between…',['Non-sister chromatids of homologous chromosomes','Sister chromatids','Two different cells','The nucleus and cytoplasm'],0,'This creates new allele combinations.'],
+['meiosis','assort','Independent assortment occurs during…',['Metaphase I','Prophase II','Telophase II','Cytokinesis'],0,'Each pair’s orientation to the poles is random.'],
+['meiosis','assort','How many gamete combinations are possible with 3 homologous pairs?',['8','3','6','9'],0,'2³ = 8.'],
+['meiosis','assort','Which leads to genetic variation during meiosis?',['Crossing over and independent assortment','DNA replication only','Mitotic spindle formation only','None of these'],0,'Random fertilization adds even more variation.'],
+['meiosis','compare','Which is true of mitosis but not meiosis?',['Daughter cells are identical to the parent','It makes gametes','Crossing over occurs','It has two divisions'],0,'Mitosis is for growth and repair.'],
+['meiosis','compare','2n → n describes…',['Meiosis','Mitosis','Fertilization','Interphase'],0,'Mitosis is 2n → 2n.'],
+['meiosis','compare','How many divisions happen in meiosis?',['2','1','3','4'],0,'Meiosis I and meiosis II.'],
+['meiosis','nondis','What is nondisjunction?',['Chromosomes or sister chromatids fail to separate properly','Crossing over between chromatids','Normal fertilization','Programmed cell death'],0,'It leads to extra or missing chromosomes.'],
+['meiosis','nondis','Down syndrome is caused by…',['Trisomy 21','Monosomy X','XXY','Trisomy 23'],0,'Three copies of chromosome 21.'],
+['meiosis','nondis','A person with only one X chromosome (45, X) has…',['Turner syndrome','Klinefelter syndrome','Down syndrome','No disorder'],0,'Monosomy of the sex chromosomes.'],
+['meiosis','nondis','XXY is the karyotype for…',['Klinefelter syndrome','Turner syndrome','Down syndrome','Polydactyly'],0,'An extra X in a male.'],
+['meiosis','stem','What is cellular differentiation?',['An unspecialised cell becoming a specialised cell','A cell dividing into two','Cells dying on purpose','Chromosomes crossing over'],0,'The cell gets a defined structure and function.'],
+['meiosis','stem','Embryonic stem cells…',['Form after fertilization and can become many cell types','Are only found in old age','Cannot divide','Are fully specialised'],0,'They have all the DNA needed for many cell types.'],
+['meiosis','stem','Adult stem cells are mostly used to…',['Maintain and repair tissues','Make gametes','Form a new embryo','Carry oxygen'],0,'They become the cell types around them.'],
+['mendel','vocab','Heredity is…',['The passing of traits from parent to offspring','The study of cells','A type of cell division','A dominant allele'],0,'Genetics is the study of heredity.'],
+['mendel','vocab','The different forms of a gene are called…',['Alleles','Traits','Chromatids','Phenotypes'],0,'For example Y (yellow) and y (green).'],
+['mendel','vocab','Which describes an individual represented by Bb?',['Heterozygous','Homozygous dominant','Homozygous recessive','Haploid'],0,'Two different alleles: also called a hybrid.'],
+['mendel','vocab','The physical appearance of a trait is the…',['Phenotype','Genotype','Allele','Gene'],0,'Genotype is the allele pair.'],
+['mendel','peas','Gregor Mendel is called…',['The father of modern genetics','The father of cell theory','The inventor of the microscope','The discoverer of DNA'],0,'He studied heredity in pea plants.'],
+['mendel','peas','Why did Mendel use pea plants?',['They reproduce quickly and have easy-to-see traits','They have only one chromosome','They live for decades','They cannot self-pollinate'],0,'He could also control which plants reproduced.'],
+['mendel','peas','How many pea traits did Mendel study?',['7','2','4','23'],0,'Seed shape and colour, flower colour and position, pod shape and colour, stem height.'],
+['mendel','gens','A true-breeding yellow-seed plant is crossed with a true-breeding green-seed plant. The F1 seeds are…',['All yellow','All green','3 yellow : 1 green','Half and half'],0,'Yellow is dominant; green is masked.'],
+['mendel','gens','When F1 plants self-pollinate, the F2 ratio of yellow to green is…',['3 : 1','1 : 1','1 : 2 : 1','9 : 3 : 3 : 1'],0,'The green trait reappears in one quarter.'],
+['mendel','gens','Why should a breeding experiment use many offspring?',['Results come closer to the predicted ratio','Fewer mutations happen','Plants grow taller','It changes the dominant allele'],0,'Like flipping a coin many times.'],
+['mendel','geno','A green-seed plant must have genotype…',['yy','YY','Yy','YY or Yy'],0,'Recessive traits show only when homozygous.'],
+['mendel','geno','A yellow-seed plant could have genotype…',['YY or Yy','yy only','Yy only','YY only'],0,'Appearance does not always show the allele pair.'],
+['mendel','geno','Homozygous means…',['Two identical alleles','Two different alleles','No alleles','Three alleles'],0,'YY or yy.'],
+['mendel','punnett','A black guinea pig (Bb) is crossed with a white guinea pig (bb). What is the phenotype ratio?',['1 black : 1 white','3 black : 1 white','All black','All white'],0,'Two boxes Bb, two boxes bb.'],
+['mendel','punnett','Ff × Ff gives which genotype ratio?',['1 FF : 2 Ff : 1 ff','3 : 1','All Ff','1 : 1'],0,'The phenotype ratio is 3 : 1.'],
+['mendel','punnett','A curled-ear cat × a non-curled cat gives all non-curled kittens; their F2 is 3 non-curled : 1 curled. What can you conclude?',['Non-curled ears is dominant','Curled ears is dominant','Both are codominant','Ear shape is not inherited'],0,'The trait that hides in F1 and returns in F2 is recessive.'],
+['mendel','punnett','CC (wrinkled wings, dominant) × cc (extended) gives…',['100% Cc with wrinkled wings','50% extended','100% cc','3 : 1'],0,'Every box is Cc.'],
+['mendel','laws','The law of segregation states that…',['The two alleles for a trait separate during meiosis','Genes on different chromosomes stay together','Dominant alleles disappear','Traits blend together'],0,'They unite again at fertilization.'],
+['mendel','laws','The law of independent assortment states that…',['Genes on separate chromosomes sort independently','Alleles never separate','Only one trait is inherited at a time','Offspring are identical to parents'],0,'Each allele combination is equally likely.'],
+['mendel','laws','Heterozygous organisms are also called…',['Hybrids','True-breeding','Gametes','Carriers of two dominant alleles'],0,'A hybrid self-pollinated gives a 3 : 1 ratio.'],
+['mendel','dihybrid','YyRr × YyRr gives which phenotype ratio?',['9 : 3 : 3 : 1','3 : 1','1 : 2 : 1','1 : 1 : 1 : 1'],0,'Two independent 3 : 1 ratios combined.'],
+['mendel','dihybrid','Which gamete can NOT come from an individual that is YyRr?',['Yy','YR','yr','Yr'],0,'A gamete gets one allele of each gene.'],
+['mendel','dihybrid','How many gamete types can YyRr make?',['4','2','8','16'],0,'YR, Yr, yR and yr.'],
+['mendel','dihybrid','In YyRr × YyRr, what fraction of offspring are yyrr?',['1/16','1/4','3/16','9/16'],0,'Only one box of the 16.'],
+['human','test','In a test cross the unknown individual is crossed with…',['A homozygous recessive individual','A homozygous dominant individual','A heterozygous individual','Itself'],0,'Recessive alleles can then show in the offspring.'],
+['human','test','A test cross produces some recessive offspring. The unknown parent is…',['Heterozygous','Homozygous dominant','Homozygous recessive','Impossible to tell'],0,'Bb × bb gives a 1 : 1 ratio.'],
+['human','test','A white-eyed fly (recessive) × a red-eyed fly gives all red-eyed offspring. The red-eyed parent is most likely…',['RR','Rr','rr','R only'],0,'Rr would have given some white-eyed offspring.'],
+['human','pedigree','A pedigree is…',['A family tree showing a trait over several generations','A Punnett square for two traits','A picture of chromosomes','A list of dominant alleles'],0,'It traces inheritance through generations.'],
+['human','pedigree','Which is NOT true about a carrier for a genetic disorder?',['A carrier shows the disorder','A carrier is heterozygous','A carrier can pass the allele on','A carrier is shown half-filled'],0,'Carriers have one recessive allele and do not show the trait.'],
+['human','pedigree','Two unaffected parents have an affected child. The trait is…',['Recessive','Dominant','Not inherited','Always sex-linked'],0,'Both parents must be carriers.'],
+['human','pedigree','In a pedigree a filled square means…',['An affected male','An unaffected female','A carrier female','A marriage'],0,'Squares are males; filled means affected.'],
+['human','pedigree','Which is true of a dominant trait in a pedigree?',['It does not skip generations','Unaffected parents often have affected children','It only appears in males','It only appears in carriers'],0,'At least one parent of an affected child is affected.'],
+['human','disorders','Cystic fibrosis is…',['A recessive disorder affecting mucus glands','A dominant nervous system disorder','Trisomy 21','Caused by an extra X'],0,'Thick mucus clogs the lungs and pancreas.'],
+['human','disorders','Huntington’s disease is…',['A dominant disorder of the nervous system','A recessive disorder of mucus glands','A chromosome-number disorder','Only found in carriers'],0,'One allele is enough to cause it.'],
+['human','disorders','Polydactyly (extra fingers or toes) is inherited as…',['A dominant trait','A recessive trait','Trisomy','Monosomy'],0,'Affected parents can pass it to children.'],
+['human','disorders','Tay-Sachs disease is…',['Recessive','Dominant','Caused by nondisjunction','Caused by crossing over'],0,'Two carrier parents can have an affected child.']
+];
+// ---------- Helpers ----------
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[Math.random()*a.length|0];
+const ln=(x1,y1,x2,y2,c='var(--ink)',w=2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}"/>`;
+const PK='var(--pink)',PU='var(--pur)';
+
+// ---------- Engines ----------
+function orderGame(el,o){
+  let next=0,pool;
+  const start=()=>{next=0;pool=shuf(o.items.map((t,i)=>({t,i})));draw()};
+  const draw=()=>{const fin=next>=o.items.length;
+    el.innerHTML=`<p class="prompt">${o.prompt}</p><ol class="slots">${o.items.map((t,i)=>`<li class="${i<next?'on':''}">${i<next?esc(t):''}</li>`).join('')}</ol>
+    <div class="chips">${pool.filter(p=>p.i>=next).map(p=>`<button class="chip" data-i="${p.i}">${esc(p.t)}</button>`).join('')}</div>
+    ${fin?`<div class="done">Sequence complete! <button class="btn" data-again>Play again</button></div>`:''}`};
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('again' in b.dataset)return start();
+    const i=+b.dataset.i;if(i===next){award(1,b);next++;draw()}else{award(0,b);b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),400)}};
+  start();
+}
+function classifyGame(el,o){
+  let q,k,res;
+  const start=()=>{if(o.gen)Object.assign(o,o.gen());q=shuf(o.items).slice(0,o.n||o.items.length);k=0;res=0;draw()};
+  const draw=(fb='')=>{
+    if(k>=q.length){el.innerHTML=`<div class="fb">${fb}</div><div class="done"><b>${res} / ${q.length}</b> sorted correctly. <button class="btn" data-again>Play again</button></div>`;return}
+    el.innerHTML=`<p class="prompt">${o.prompt}</p><div class="prog">${k+1} / ${q.length}</div><div class="citem">${esc(q[k][0])}</div>
+    <div class="bins">${o.bins.map(b=>`<button class="bin" data-b="${b[0]}">${b[1]}</button>`).join('')}</div><div class="fb">${fb}</div>`};
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('again' in b.dataset)return start();
+    const it=q[k],ok=b.dataset.b===it[1];award(ok,b);if(ok)res++;
+    const right=o.bins.find(x=>x[0]===it[1])[1].replace(/<[^>]+>/g,' ');k++;
+    draw(`<span class="${ok?'ok':'no'}">${ok?'Correct':'Not quite'}</span> — “${esc(it[0])}” → <b>${right}</b>${it[2]?'. '+esc(it[2]):''}`)};
+  start();
+}
+// o.make() → {html|q, opts, a, why, raw}  or o.list (array of same)
+function mcq(el,o){
+  let k,res,cur,answered,qs;
+  const total=()=>qs?qs.length:o.n;
+  const start=()=>{k=0;res=0;qs=o.list?shuf(o.list()).slice(0,o.n||999):null;
+    if(qs&&!qs.length){el.innerHTML=`<p class="prompt">There are no questions here yet. Add some in the <a href="#editor">quiz editor</a>.</p>`;return}next()};
+  const next=()=>{
+    if(k>=total()){el.innerHTML=`<div class="done"><b>${res} / ${total()}</b> correct. <button class="btn" data-again>Play again</button></div>`;return}
+    const r=qs?qs[k]:o.make();cur={...r,ord:shuf(r.opts.map((t,i)=>i))};answered=false;
+    el.innerHTML=`${o.title?`<p class="prompt">${o.title}</p>`:''}<div class="prog">Question ${k+1} / ${total()}</div><div class="qh">${r.html||esc(r.q)}</div>
+    <div class="opts">${cur.ord.map(i=>`<button class="opt" data-i="${i}">${r.raw?r.opts[i]:esc(r.opts[i])}</button>`).join('')}</div><div class="fb"></div>`};
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('again' in b.dataset)return start();if('nx' in b.dataset){k++;return next()}
+    if(answered||!b.classList.contains('opt'))return;answered=true;const i=+b.dataset.i,ok=i===cur.a;award(ok,b);if(ok)res++;
+    el.querySelectorAll('.opt').forEach(x=>{const j=+x.dataset.i;x.disabled=true;if(j===cur.a)x.classList.add('right');else if(j===i)x.classList.add('wrong')});
+    el.querySelector('.fb').innerHTML=`<span class="${ok?'ok':'no'}">${ok?'Correct!':'Not quite.'}</span> ${esc(cur.why||'')} <div class="row"><button class="btn" data-nx>${k+1>=total()?'See score':'Next question'}</button></div>`};
+  start();
+}
+const opts4=(right,pool)=>{const o=[right];for(const p of shuf(pool))if(o.length<4&&!o.includes(p))o.push(p);return o};
+
+// ---------- Drawings ----------
+const COL=['#e0457b','#4b2d8f','#f08bb0','#8f74dc'];
+const X=(x,y,c,r=0)=>`<g transform="translate(${x} ${y}) rotate(${r})" stroke="${c}" stroke-width="5" stroke-linecap="round" fill="none"><path d="M-6 -13Q1 0 -6 13M6 -13Q-1 0 6 13"/></g>`;
+const V=(x,y,c,d)=>`<path d="M${x+9*d} ${y-11}L${x} ${y}L${x+9*d} ${y+11}" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+const chromatin=(cx,cy,r)=>`<path d="M${cx-r*.6} ${cy-r*.2}q${r*.3} ${-r*.5} ${r*.6} 0t${r*.6} 0M${cx-r*.5} ${cy+r*.3}q${r*.25} ${r*.4} ${r*.5} 0t${r*.5} 0M${cx-r*.2} ${cy-r*.6}q${r*.3} ${r*.3} ${r*.5} ${r*.1}" stroke="${PU}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+const STAGES=['Interphase','Prophase','Metaphase','Anaphase','Telophase','Cytokinesis'];
+const STAGE_TXT=['DNA is loose chromatin (a “plate of spaghetti”). The cell grows and copies its DNA.','Chromosomes condense into two sister chromatids, spindle fibres appear and the nuclear membrane disappears.','Chromosomes line up in the middle; spindle fibres attach to the centromeres.','Centromeres divide; spindle fibres contract and pull each chromatid to an opposite pole.','Reversed prophase: nuclear membranes re-form around each set, chromosomes uncoil.','The cytoplasm divides, giving two genetically identical daughter cells.'];
+function stageSVG(s){
+  const cell=(cx,cy,rx,ry)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="var(--cell)" stroke="${PK}" stroke-width="3"/>`;
+  const ys=[62,80,100,118];let o='';
+  if(s===0)o=cell(120,90,78,72)+`<circle cx="120" cy="90" r="40" fill="var(--purL)" stroke="${PU}" stroke-width="2.5"/>`+chromatin(120,90,40)+`<circle cx="132" cy="100" r="6" fill="${PU}"/>`;
+  if(s===1)o=cell(120,90,78,72)+`<circle cx="120" cy="90" r="42" fill="none" stroke="${PU}" stroke-width="2" stroke-dasharray="5 6" opacity=".6"/>`+[[100,72,20],[140,70,-30],[104,110,60],[142,108,10]].map((p,i)=>X(p[0],p[1],COL[i],p[2])).join('')+[52,188].map(x=>`<circle cx="${x}" cy="90" r="5" fill="${PU}"/>`+[-30,0,30].map(a=>ln(x,90,x+(x<120?1:-1)*24,90+a*.6,PU,1.5)).join('')).join('');
+  if(s===2)o=cell(120,90,80,72)+ys.map((y,i)=>ln(50,90,114,y,PU,1.3)+ln(190,90,126,y,PU,1.3)+X(120,y,COL[i])).join('')+`<circle cx="48" cy="90" r="5" fill="${PU}"/><circle cx="192" cy="90" r="5" fill="${PU}"/>`;
+  if(s===3)o=cell(120,90,92,66)+ys.map((y,i)=>ln(36,90,78,y,PU,1.3)+ln(204,90,162,y,PU,1.3)+V(80,y,COL[i],1)+V(160,y,COL[i],-1)).join('')+`<circle cx="34" cy="90" r="5" fill="${PU}"/><circle cx="206" cy="90" r="5" fill="${PU}"/>`;
+  if(s===4)o=`<path d="M120 40C70 10 20 40 22 90S70 170 120 140C170 170 218 140 218 90S170 10 120 40Z" fill="var(--cell)" stroke="${PK}" stroke-width="3"/>`+[68,172].map(x=>`<circle cx="${x}" cy="90" r="28" fill="var(--purL)" stroke="${PU}" stroke-width="2.5"/>`+chromatin(x,90,28)).join('');
+  if(s===5)o=[62,178].map(x=>cell(x,90,56,56)+`<circle cx="${x}" cy="90" r="26" fill="var(--purL)" stroke="${PU}" stroke-width="2.5"/>`+chromatin(x,90,26)).join('');
+  return `<svg viewBox="0 0 240 180" role="img" aria-label="Cell in a stage of mitosis">${o}</svg>`;
+}
+
+// ---------- Cell lesson games ----------
+function savGame(el){
+  el.innerHTML=`<p class="prompt">Your cell grows by itself. Press <b>Divide!</b> while its surface-area-to-volume ratio is in the healthy zone (1.2 down to 0.7). Too early wastes energy; too late and the cell can’t move materials in and out fast enough.</p>
+  <style>.sav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:center}.sav svg{width:100%;height:auto}.meter{position:relative;height:26px;border-radius:13px;background:linear-gradient(90deg,var(--no) 0 25%,var(--ok) 25% 62%,var(--sun) 62%);}.meter i{position:absolute;top:-6px;width:6px;height:38px;background:var(--ink);border-radius:3px}.nums{font:600 20px Fredoka,sans-serif;margin:10px 0}@media(max-width:600px){.sav{grid-template-columns:minmax(0,1fr)}}</style>
+  <div class="sav"><svg viewBox="0 0 260 200" id="savSvg"></svg><div><div class="nums" id="savN"></div><div class="meter"><i id="savM"></i></div><div class="row" style="justify-content:space-between;font-size:13px;font-weight:800"><span>Too big (&lt;0.7)</span><span>Healthy</span><span>Too early (&gt;1.2)</span></div>
+  <button class="btn pk big" id="divBtn">Divide!</button></div></div><div class="fb" id="savFb">Divisions: 0</div>`;
+  let s=1.5,n=0,pause=0;const svg=el.querySelector('#savSvg'),N=el.querySelector('#savN'),M=el.querySelector('#savM'),fb=el.querySelector('#savFb'),btn=el.querySelector('#divBtn');
+  const cube=(x,y,w)=>`<rect x="${x-w/2}" y="${y-w/2}" width="${w}" height="${w}" rx="${w*.18}" fill="var(--cell)" stroke="${PK}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="${w*.2}" fill="var(--purL)" stroke="${PU}" stroke-width="2"/>`;
+  const draw=()=>{const r=6/s;svg.innerHTML=pause?cube(80,100,s*9)+cube(180,100,s*9):cube(130,100,s*17);
+    N.innerHTML=`Side ${s.toFixed(1)} µm<br>SA ${(6*s*s).toFixed(0)} · V ${(s**3).toFixed(0)} · SA:V <b>${r.toFixed(2)}</b>`;
+    M.style.left=`calc(${Math.max(0,Math.min(100,(r-0.5)/(1.6-0.5)*100))}% - 3px)`};
+  const tick=()=>{if(!el.isConnected)return;if(pause){pause--;if(!pause)s=1.5}else{s+=0.022;if(s>=10){award(0,btn);fb.innerHTML=`<span class="no">Too late!</span> The cell got so big it starved. Divisions: ${n}`;s=1.5}}draw();requestAnimationFrame(tick)};
+  btn.onclick=()=>{if(pause)return;const r=6/s;
+    if(r>1.2){award(0,btn);fb.innerHTML=`<span class="no">Too early.</span> SA:V was still ${r.toFixed(2)} — the cell had plenty of surface. Divisions: ${n}`}
+    else{award(1,btn);n++;fb.innerHTML=`<span class="ok">Perfect division!</span> SA:V was ${r.toFixed(2)}. Two smaller cells restore a large ratio. Divisions: ${n}`;s=s/1.26;pause=45}};
+  tick();
+}
+const packGame=el=>orderGame(el,{prompt:'Tap the structures from <b>smallest to largest</b>.',items:['DNA double helix','Nucleosome (DNA + histones)','Chromatin fibre','Chromosome','Nucleus','Cell']});
+const divideGame=el=>classifyGame(el,{prompt:'Can this cell divide by mitosis?',bins:[['y','Divides by mitosis'],['n','Cannot divide (stays in G1)']],items:[
+ ['Skin cell replacing old skin','y'],['Nerve cell','n','It has no centriole'],['Red blood cell','n','It has no nucleus'],['Muscle cell','n'],['Plant root tip cell','y'],['Bone marrow cell','y'],['Cell healing a cut','y'],['Cheek lining cell','y']]});
+const whyGame=el=>classifyGame(el,{prompt:'Is this a real reason why cells divide?',bins:[['y','Yes, a reason'],['n','No']],items:[
+ ['To replace old and damaged cells','y'],['For growth of the organism','y'],['For reproduction','y'],['To restore a large surface area to volume ratio','y'],['To make the cell’s volume bigger','n'],['To lose their DNA','n'],['To stop all communication','n']]});
+
+const CYC=[['G1','Gap 1',.34,'Rapid growth and duplication of organelles. Cells that can’t divide stop here.',PK],['S','Synthesis',.28,'DNA is replicated: each chromosome becomes two sister chromatids joined at a centromere.','#f08bb0'],['G2','Gap 2',.2,'Final preparation for mitosis; the cell stores energy.',PU],['M','Mitosis',.12,'The nucleus divides: prophase, metaphase, anaphase, telophase.','#8f74dc'],['C','Cytokinesis',.06,'The cytoplasm divides into two daughter cells.','var(--sun)']];
+function arc(cx,cy,r1,r2,a0,a1){const p=(r,a)=>[(cx+r*Math.sin(a)).toFixed(1),(cy-r*Math.cos(a)).toFixed(1)];const L=a1-a0>Math.PI?1:0,[x0,y0]=p(r2,a0),[x1,y1]=p(r2,a1),[x2,y2]=p(r1,a1),[x3,y3]=p(r1,a0);return`M${x0} ${y0}A${r2} ${r2} 0 ${L} 1 ${x1} ${y1}L${x2} ${y2}A${r1} ${r1} 0 ${L} 0 ${x3} ${y3}Z`}
+function wheelGame(el){
+  let a=0,segs='';CYC.forEach((c,i)=>{const a1=a+c[2]*2*Math.PI,m=(a+a1)/2;segs+=`<path d="${arc(150,150,62,140,a,a1)}" fill="${c[4]}" stroke="var(--card)" stroke-width="3" data-s="${i}" style="cursor:pointer"/><text x="${150+102*Math.sin(m)}" y="${154-102*Math.cos(m)}" text-anchor="middle" style="fill:#fff;font-weight:800;font-size:${c[2]<.1?13:20}px;pointer-events:none">${c[0]}</text>`;a=a1});
+  el.innerHTML=`<p class="prompt">Tap a part of the wheel to see what happens. Interphase (G1 + S + G2) takes most of the cycle.</p><div class="two"><svg viewBox="0 0 300 300" style="width:100%;max-width:340px">${segs}<text x="150" y="146" text-anchor="middle" style="font:600 18px Fredoka">Cell</text><text x="150" y="168" text-anchor="middle" style="font:600 18px Fredoka">cycle</text></svg><div id="wInfo" class="facts"><h3>Tap a phase</h3>About 24 hours for most dividing human cells.</div></div>`;
+  el.querySelector('svg').onclick=e=>{const s=e.target.dataset.s;if(s==null)return;const c=CYC[s];el.querySelector('#wInfo').innerHTML=`<h3>${c[0]} — ${c[1]}</h3><p>${c[3]}</p><p><b>${c[0]==='M'||c[0]==='C'?'M phase':'Interphase'}</b></p>`};
+}
+const cycSortGame=el=>classifyGame(el,{prompt:'Which phase of the cell cycle is this?',bins:[['G1','G1'],['S','S'],['G2','G2'],['M','Mitosis'],['C','Cytokinesis']],items:[
+ ['Rapid growth of the cell','G1'],['Organelles are duplicated','G1'],['Cells that can’t divide stop here','G1'],['DNA is replicated','S'],['Each chromosome becomes two sister chromatids','S'],['The cell stores energy for division','G2'],['Final preparation for mitosis','G2'],['The nucleus divides','M'],['Prophase, metaphase, anaphase and telophase','M'],['The cytoplasm splits into two daughter cells','C']]});
+function mitosisViewer(el){
+  let s=0;const draw=()=>{el.innerHTML=`<div class="tabs">${STAGES.map((n,i)=>`<button data-s="${i}" class="${i===s?'on':''}">${n}</button>`).join('')}</div><div class="two"><div style="max-width:460px">${stageSVG(s)}</div><div class="facts"><h3>${STAGES[s]}</h3><p>${STAGE_TXT[s]}</p><div class="row"><button class="btn alt" data-d="-1">Back</button><button class="btn" data-d="1">Next stage</button></div></div></div>`};
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.s)s=+b.dataset.s;if(b.dataset.d)s=(s+ +b.dataset.d+6)%6;draw()};draw();
+}
+const pmatOrder=el=>orderGame(el,{prompt:'Put the stages in order, starting from interphase.',items:STAGES});
+const pmatSort=el=>classifyGame(el,{prompt:'Which stage of mitosis is this event?',bins:[['P','Prophase'],['M','Metaphase'],['A','Anaphase'],['T','Telophase']],items:[
+ ['Chromosomes appear as two sister chromatids','P'],['Spindle fibres appear','P'],['The nuclear membrane disappears','P'],['Chromosomes line up in the middle of the cell','M'],['Spindle fibres attach to the centromeres','M'],['Centromeres divide','A'],['Chromatids are pulled to opposite poles','A'],['Nuclear membranes re-form','T'],['Chromosomes uncoil back into chromatin','T'],['Looks like prophase in reverse','T']]});
+const scopeGame=el=>mcq(el,{n:8,title:'Under the microscope: name the stage.',make:()=>{const s=Math.random()*6|0;return{html:stageSVG(s),opts:STAGES,a:s,why:STAGE_TXT[s]}}});
+function cyclinGame(el){
+  const ph=['G1','S','G2','M'];let p=0,busy=false;
+  el.innerHTML=`<style>.cy{transition:transform .8s ease,opacity .6s}.cdk{transition:fill .4s}</style><p class="prompt">CDKs are always in the cell but switched off. Make cyclin to switch a CDK on and push the cell into the next stage.</p>
+  <svg viewBox="0 0 360 170" style="width:100%;max-width:520px"><path class="cdk" id="cdk" d="M150 60h90v80h-90v-26h22v-28h-22z" fill="var(--line)" stroke="${PU}" stroke-width="3"/><text x="200" y="106" text-anchor="middle" style="font-weight:800">CDK</text><g class="cy" id="cyc"><circle cx="40" cy="100" r="26" fill="${PK}"/><text x="40" y="105" text-anchor="middle" style="fill:#fff;font-weight:800;font-size:12px">cyclin</text></g><text x="290" y="40" id="lamp" style="font-weight:800">Switch: OFF</text></svg>
+  <div class="row"><button class="btn pk" id="mk">Make cyclin</button><b id="phase" style="font:600 22px Fredoka">Stage: G1</b></div><p class="fb" id="cyFb"></p>`;
+  const c=el.querySelector('#cyc'),k=el.querySelector('#cdk'),L=el.querySelector('#lamp');
+  el.querySelector('#mk').onclick=()=>{if(busy)return;busy=true;c.style.opacity=1;c.style.transform='translateX(122px)';
+    setTimeout(()=>{k.style.fill='var(--sun)';L.textContent='Switch: ON';p=(p+1)%4;el.querySelector('#phase').textContent='Stage: '+ph[p];el.querySelector('#cyFb').textContent=`Cyclin bound the CDK → the cell moved into ${ph[p]}. Now the cyclin is broken down, ready for the next signal.`},850);
+    setTimeout(()=>{c.style.opacity=0;k.style.fill='var(--line)';L.textContent='Switch: OFF'},1800);
+    setTimeout(()=>{c.style.transition='none';c.style.transform='none';c.getBoundingClientRect();c.style.transition='';c.style.opacity=1;busy=false},2500)};
+}
+const checkGame=el=>classifyGame(el,{prompt:'You are the checkpoint safety inspector. Let the cell continue, or stop it?',bins:[['go','Pass — continue'],['stop','Stop the cycle']],items:[
+ ['G1 checkpoint: the cell is big enough and its DNA is undamaged','go'],['G1 checkpoint: the DNA is damaged','stop'],['G2 checkpoint: the DNA has been copied completely and correctly','go'],['G2 checkpoint: DNA replication is not finished','stop'],['Metaphase: one chromosome is not attached to a spindle fibre','stop'],['Metaphase: every chromosome is attached to the spindle','go'],['The cell does not have enough nutrients to grow','stop'],['Cyclin has bound its CDK and all checks are fine','go']]});
+const cancerGame=el=>classifyGame(el,{prompt:'Apoptosis, cancer, or normal cell cycle control?',bins:[['ap','Apoptosis'],['ca','Cancer'],['no','Normal control']],items:[
+ ['Cells between the developing fingers die','ap'],['Leaves fall from trees in autumn as cells die','ap'],['A cell shrinks and shrivels in a controlled way','ap'],['Cells keep dividing and ignore checkpoints','ca'],['Abnormal cells crowd out normal cells; the tissue stops working','ca'],['Mutations, sometimes from carcinogens, change cell growth','ca'],['Several DNA changes built up over many years','ca'],['Cyclins bind CDKs to move the cell to the next stage','no'],['A cell waits at a checkpoint until its DNA is repaired','no']]});
+
+// ---------- Meiosis lesson games ----------
+const ORGS=[['human',46],['dog',78],['fruit fly',8],['pea plant',14],['cat',38],['chimpanzee',48],['corn',20]];
+const numGame=el=>mcq(el,{n:8,title:'Chromosome maths. Use the organism’s diploid number.',make:()=>{const[o,N]=pick(ORGS),h=N/2;const T=[
+ [`A ${o} body cell has 2n = ${N}. How many chromosomes are in each of its gametes?`,h,'Meiosis halves the number.'],
+ [`A ${o} sperm has n = ${h}. How many chromosomes does the zygote have after fertilization?`,N,'n + n = 2n.'],
+ [`A ${o} cell with 2n = ${N} divides by mitosis. How many chromosomes in each daughter cell?`,N,'Mitosis keeps 2n → 2n.'],
+ [`After meiosis I, how many chromosomes does each ${o} cell (2n = ${N}) have?`,h,'Homologous pairs separate in meiosis I, so each cell is already haploid.'],
+ [`How many homologous pairs are in a ${o} body cell (2n = ${N})?`,h,'Each pair has one chromosome from each parent.']];
+ const[q,a,why]=pick(T);const o4=opts4(String(a),[N,h,N*2,h/2|0||1,N+1].map(String));return{q,opts:o4,a:0,why}}});
+const ploidyGame=el=>classifyGame(el,{prompt:'Is this human cell diploid or haploid?',bins:[['2n','Diploid (2n = 46)'],['n','Haploid (n = 23)']],items:[
+ ['Skin cell','2n'],['Brain cell','2n'],['Sperm cell','n'],['Ovum (egg)','n'],['Zygote','2n','Fertilization restores 2n'],['Each cell after telophase I','n'],['Each cell after telophase II','n'],['Muscle cell','2n'],['Daughter cell from mitosis','2n']]});
+const sexGame=el=>mcq(el,{n:8,title:'Fertilization lab.',make:()=>{const t=Math.random();
+ if(t<.55){const s=Math.random()<.5?'X':'Y';const html=`<svg viewBox="0 0 320 110"><circle cx="60" cy="55" r="42" fill="var(--pinkL)" stroke="${PK}" stroke-width="3"/><text x="60" y="62" text-anchor="middle" style="font:600 24px Fredoka">X</text><text x="60" y="106" text-anchor="middle" style="font-size:13px;font-weight:800">egg</text><text x="140" y="64" style="font:600 28px Fredoka">+</text><ellipse cx="215" cy="55" rx="20" ry="15" fill="var(--purL)" stroke="${PU}" stroke-width="3"/><path d="M235 55q20 -14 40 0t40 0" stroke="${PU}" stroke-width="3" fill="none"/><text x="215" y="62" text-anchor="middle" style="font:600 20px Fredoka">${s}</text><text x="215" y="106" text-anchor="middle" style="font-size:13px;font-weight:800">sperm</text></svg>An X egg is fertilized by a sperm carrying <b>${s}</b>. The baby is…`;
+  return{html,opts:s==='X'?['Female (XX)','Male (XY)','Female (XY)','Male (XX)']:['Male (XY)','Female (XX)','Male (XX)','Female (XY)'],a:0,why:'The egg always gives X; the sperm decides.'}}
+ return pick([{q:'Which pair of chromosomes decides sex in humans?',opts:['Pair 23','Pair 1','Pair 21','Pair 12'],a:0,why:'Pairs 1–22 are autosomes.'},{q:'An egg can carry…',opts:['Only an X chromosome','Only a Y chromosome','X or Y','Both X and Y'],a:0,why:'Females are XX.'},{q:'A sperm can carry…',opts:['X or Y','Only X','Only Y','X and Y together'],a:0,why:'Males are XY, so half of sperm carry X and half Y.'},{q:'What chance is there that a baby is a boy?',opts:['50%','25%','75%','100%'],a:0,why:'Half of sperm carry Y.'},{q:'Homologous chromosomes are alike in…',opts:['Length, centromere position and genes','Every allele','Colour only','Number of cells'],a:0,why:'One comes from each parent.'}])}});
+const MEI=['Interphase (DNA replicates)','Prophase I','Metaphase I','Anaphase I','Telophase I','Prophase II','Metaphase II','Anaphase II','Telophase II'];
+const meiOrder=el=>orderGame(el,{prompt:'Put the stages of meiosis in order.',items:MEI});
+const meiSort=el=>classifyGame(el,{prompt:'When does this happen in meiosis?',bins:[['p1','Prophase I'],['m1','Metaphase I'],['a1','Anaphase I'],['t1','Telophase I'],['m2','Meiosis II']],items:[
+ ['Homologous chromosomes pair to form tetrads (synapsis)','p1'],['Crossing over at the chiasmata','p1'],['Tetrads line up on the metaphase plate','m1'],['Random orientation of each homologous pair','m1','Independent assortment'],['Homologous chromosomes move to opposite poles; sister chromatids stay joined','a1'],['Two haploid daughter cells form','t1'],['Sister chromatids finally separate','m2'],['Four haploid gametes form','m2'],['Begins with no new DNA replication','m2']]});
+function crossGame(el){
+  const G=['A','B','C','D'];let tgt;
+  const newT=()=>{const k=1+(Math.random()*3|0),d=Math.random()<.5;tgt={k,d,str:G.map((g,i)=>(i<k)===d?g:g.toLowerCase()).join(' ')}};
+  const row=(arr,lab)=>`<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><span style="width:112px;font-size:13px;font-weight:800">${lab}</span>${arr.map(([g,m],i)=>`<span style="width:44px;height:34px;display:grid;place-items:center;border-radius:10px;font:600 18px Fredoka;color:#fff;background:${m?PK:PU}">${g}</span>${i<3?'<span style="width:34px"></span>':''}`).join('')}</div>`;
+  const M=G.map(g=>[g,1]),P=G.map(g=>[g.toLowerCase(),0]);
+  const draw=(res)=>{const m2=res?res[0]:M,p1=res?res[1]:P;
+    el.innerHTML=`<p class="prompt">Prophase I: the homologous pair is a tetrad. Tap a gap to place the chiasma between the two inner (non-sister) chromatids. Goal: make a chromatid reading <b style="font:600 20px Fredoka;color:var(--pink)">${tgt.str}</b></p>
+    <div style="overflow-x:auto">${row(M,'Mother chromatid 1')}${row(m2,'Mother chromatid 2')}<div style="display:flex;gap:6px;margin-left:118px">${[0,1,2].map(i=>`<span style="width:44px"></span><button class="chip" data-k="${i+1}" style="width:34px;padding:4px;min-height:36px" aria-label="Cross over after gene ${G[i]}" ${res?'disabled':''}>✕</button>`).join('')}</div>${row(p1,'Father chromatid 1')}${row(P,'Father chromatid 2')}</div>
+    <div class="fb" id="xFb"></div>${res?`<div class="row"><button class="btn" data-n>New challenge</button></div>`:''}`};
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('n' in b.dataset){newT();return draw()}
+    const k=+b.dataset.k;if(!k)return;const m2=M.map((x,i)=>i<k?x:P[i]),p1=P.map((x,i)=>i<k?x:M[i]);const strs=[m2,p1].map(a=>a.map(x=>x[0]).join(' '));const ok=strs.includes(tgt.str);award(ok,b);draw([m2,p1]);
+    el.querySelector('#xFb').innerHTML=`<span class="${ok?'ok':'no'}">${ok?'You made it!':'Not this time.'}</span> Crossing over after gene ${G[k-1]} gives recombinant chromatids <b>${strs.join('</b> and <b>')}</b>. The outer chromatids are unchanged, so the four gametes are all different.`};
+  newT();draw();
+}
+function assortGame(el){
+  let n=2,ori,found,asked;
+  const L='ABC';
+  const reset=()=>{ori=Array(n).fill(0);found=new Set();asked=false;draw()};
+  const chrom=(g,m)=>`<span style="display:inline-grid;place-items:center;width:54px;height:40px;border-radius:12px;background:${m?PK:PU};color:#fff;font:600 20px Fredoka">${g}</span>`;
+  const draw=(msg='')=>{const tot=2**n;
+    el.innerHTML=`<div class="row"><b>Homologous pairs:</b><button class="btn ${n===2?'':'alt'}" data-n="2">2 pairs</button><button class="btn ${n===3?'':'alt'}" data-n="3">3 pairs</button></div>
+    ${!asked?`<div class="facts"><b>Predict first:</b> how many different gametes can ${n} homologous pairs make?<div class="row">${(n===2?[2,3,4,6]:[3,6,8,9]).map(v=>`<button class="btn alt" data-p="${v}">${v}</button>`).join('')}</div></div>`:''}
+    <p class="prompt">Metaphase I. Flip any pair, then press Divide to send the left set and the right set into two gametes. Find all <b>${tot}</b> combinations.</p>
+    ${ori.map((o,i)=>`<div class="row" style="justify-content:center">${chrom(o?L[i].toLowerCase():L[i],!o)}<span style="width:4px;height:44px;background:var(--sun)"></span>${chrom(o?L[i]:L[i].toLowerCase(),!!o)}<button class="btn alt" data-f="${i}">Flip</button></div>`).join('')}
+    <div class="row" style="justify-content:center"><button class="btn pk big" data-d>Divide (anaphase I)</button></div>
+    <div class="fb">${msg}</div><div class="row"><b>Found ${found.size} / ${tot}:</b>${[...found].map(g=>`<span class="pill" style="background:var(--purL);color:var(--ink)">${g}</span>`).join('')}</div>
+    ${found.size===tot?`<div class="done">All ${tot} found! Humans have 23 pairs: 2²³ ≈ 8.4 million combinations. <button class="btn" data-r>Play again</button></div>`:''}`};
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if(d.n){n=+d.n;return reset()}if('r' in d)return reset();
+    if(d.p){asked=true;const ok=+d.p===2**n;award(ok,b);return draw(`<span class="${ok?'ok':'no'}">${ok?'Right':'Not quite'}</span>: ${n} pairs give 2<sup>${n}</sup> = ${2**n} gametes.`)}
+    if(d.f){ori[+d.f]^=1;return draw()}
+    if('d' in d){const gl=ori.map((o,i)=>o?L[i].toLowerCase():L[i]).join(''),gr=ori.map((o,i)=>o?L[i]:L[i].toLowerCase()).join('');let nw=0;[gl,gr].forEach(g=>{if(!found.has(g)){found.add(g);nw++}});
+      if(nw){award(1,b);draw(`<span class="ok">New gametes!</span> ${gl} and ${gr}.`)}else draw(`Already found ${gl} and ${gr}. Flip a different pair.`)}};
+  reset();
+}
+const compareGame=el=>classifyGame(el,{prompt:'Mitosis, meiosis, or both?',bins:[['mi','Mitosis'],['me','Meiosis'],['b','Both']],items:[
+ ['One division','mi'],['Two divisions','me'],['Daughter cells identical to the parent','mi'],['Daughter cells genetically different','me'],['Produces 2 cells','mi'],['Produces 4 cells','me'],['2n → 2n','mi'],['2n → n','me'],['Makes cells for growth and repair','mi'],['Makes gametes','me'],['Crossing over happens','me'],['DNA is copied once before division starts','b'],['Begins with a diploid cell','b']]});
+function karyo(over={},sex='XX'){let o='';for(let i=1;i<=22;i++){const c=over[i]??2,r=i<=11?0:1,x=14+(r?i-12:i-1)*31,y=r?92:14,h=40-i;for(let k=0;k<c;k++)o+=`<rect x="${x+k*7}" y="${y+40-h}" width="5" height="${h}" rx="2.5" fill="${c!==2?PK:PU}"/>`;o+=`<text x="${x+6}" y="${y+56}" text-anchor="middle" style="font-size:10px">${i}</text>`}
+ const x=14+11*31;[...sex].forEach((ch,k)=>{const h=ch==='X'?30:14;o+=`<rect x="${x+k*7}" y="${132-h}" width="5" height="${h}" rx="2.5" fill="${sex.length!==2?PK:PU}"/>`});o+=`<text x="${x+8}" y="148" text-anchor="middle" style="font-size:10px">${sex}</text>`;
+ return `<svg viewBox="0 0 380 156" role="img" aria-label="Karyotype">${o}</svg>`}
+const nondisGame=el=>mcq(el,{n:8,title:'Karyotype clinic: read the chromosomes.',make:()=>{const t=Math.random();
+ if(t<.6){const K=[[{21:3},pick(['XX','XY']),0,'Three copies of chromosome 21: trisomy 21.'],[{},'X',1,'Only one sex chromosome: 45, X.'],[{},'XXY',2,'An extra X with a Y: 47, XXY.'],[{},pick(['XX','XY']),3,'23 normal pairs.']];const[k,s,a,why]=pick(K);
+  return{html:karyo(k,s)+'Which condition does this karyotype show?',opts:['Down syndrome','Turner syndrome','Klinefelter syndrome','No chromosome disorder'],a,why}}
+ return pick([{q:'A sperm with 24 chromosomes (an extra 21) fertilizes a normal egg. How many chromosomes does the zygote have?',opts:['47','46','45','48'],a:0,why:'24 + 23 = 47.'},{q:'A gamete missing one chromosome (22) fertilizes a normal gamete. The zygote has…',opts:['45 chromosomes','46 chromosomes','47 chromosomes','23 chromosomes'],a:0,why:'22 + 23 = 45, a monosomy.'},{q:'Nondisjunction means…',opts:['Chromosomes fail to separate properly','Chromosomes cross over','The cell dies','DNA is not copied'],a:0,why:'It gives extra or missing copies.'},{q:'“Trisomy” means a cell has…',opts:['Three copies of a chromosome','One copy of a chromosome','Three cells','Three nuclei'],a:0,why:'Tri = three.'},{q:'Klinefelter syndrome (XXY) affects…',opts:['Males','Females','Both equally','Only plants'],a:0,why:'The Y makes the person male.'}])}});
+const stemGame=el=>classifyGame(el,{prompt:'Embryonic stem cell, adult stem cell, or differentiated cell?',bins:[['e','Embryonic stem cell'],['a','Adult stem cell'],['d','Differentiated cell']],items:[
+ ['Formed just after a sperm fertilizes an egg','e'],['Has the DNA to become a wide variety of cells','e'],['Found in tissues of a grown animal','a'],['Becomes the cell types around it','a'],['Maintains and repairs tissue','a'],['A nerve cell with a defined shape and job','d'],['A red blood cell specialised to carry oxygen','d']]});
+
+// ---------- Mendel lesson games ----------
+const VOC=[['Trait','Any characteristic passed from parent to offspring'],['Heredity','The passing of traits from parent to offspring'],['Genetics','The study of heredity'],['Gene','A section of a chromosome with information for one trait'],['Allele','A different form of the same gene'],['Genotype','The pair of alleles an organism has, such as Bb'],['Phenotype','The observable appearance of a trait'],['Homozygous','Two identical alleles, BB or bb'],['Heterozygous','Two different alleles, Bb (a hybrid)'],['Dominant','The allele that shows whenever present; capital letter'],['Recessive','The allele masked by a dominant one; lower-case letter'],['Punnett square','A grid used to predict offspring genotypes'],['F1 generation','The offspring of the P cross']];
+const vocabGame=el=>classifyGame(el,{prompt:'Match the meaning to the right term.',gen:()=>{const s=shuf(VOC).slice(0,5);return{bins:s.map(v=>[v[0],v[0]]),items:s.map(v=>[v[1],v[0]])}}});
+const peasGame=el=>classifyGame(el,{prompt:'Was this a reason Mendel chose pea plants?',bins:[['y','Yes'],['n','No']],items:[
+ ['They reproduce quickly, so he could collect lots of data','y'],['Their traits are easy to observe','y'],['He could control which plants reproduced','y'],['They produce a large number of seeds','y'],['Each flower has both male and female parts','y'],['They have clearly contrasting traits and are cheap','y'],['Peas have only one chromosome','n'],['Pea traits always blend together','n'],['Pea plants live for decades','n']]});
+const pollGame=el=>classifyGame(el,{prompt:'Self-pollination or cross-pollination?',bins:[['s','Self-pollination'],['c','Cross-pollination']],items:[
+ ['Pollen fertilizes the same flower','s'],['Mendel moved pollen from a purple plant to a white plant','c'],['A true-breeding plant keeps making the same trait','s'],['Used to make hybrids','c'],['Mendel removed the stamens so a flower could not fertilize itself','c'],['F1 hybrids left alone to make the F2','s']]});
+const TR=[['Seed colour','Yellow','Green','Y','#f2c230','#5fae4e'],['Flower colour','Purple','White','P','#8a4fc7','#efe8f5'],['Seed shape','Round','Wrinkled','R','#e0b25a','#9b7a3c'],['Stem height','Tall','Short','T','#3f8f4f','#a7cf8d'],['Pod colour','Green','Yellow','G','#5fae4e','#f2c230'],['Pod shape','Inflated','Constricted','I','#6dbb63','#2f6b38'],['Flower position','Axial','Terminal','A','#d1508a','#f6b9d1']];
+function gensGame(el){
+  let t,step,N=40;
+  const dots=(arr)=>`<div style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0">${arr.slice(0,400).map(d=>`<span title="${d?t[1]:t[2]}" style="width:14px;height:14px;border-radius:50%;background:${d?t[4]:t[5]};border:1.5px solid var(--ink)"></span>`).join('')}</div>`;
+  const Qs=()=>[{q:`P cross: true-breeding ${t[1]} (${t[3]}${t[3]}) × true-breeding ${t[2]} (${t[3].toLowerCase()}${t[3].toLowerCase()}). Predict the F1.`,o:[`100% ${t[1]}`,`100% ${t[2]}`,`3 ${t[1]} : 1 ${t[2]}`,`1 : 1`]},{q:`The F1 plants (all ${t[3]}${t[3].toLowerCase()}) self-pollinate. Predict the F2 phenotype ratio.`,o:[`3 ${t[1]} : 1 ${t[2]}`,`100% ${t[1]}`,`1 : 1`,`1 ${t[1]} : 3 ${t[2]}`]},{q:'What is the genotype ratio in the F2?',o:[`1 ${t[3]}${t[3]} : 2 ${t[3]}${t[3].toLowerCase()} : 1 ${t[3].toLowerCase()}${t[3].toLowerCase()}`,'3 : 1','9 : 3 : 3 : 1','All heterozygous']}];
+  const sim=()=>{const a=[];for(let i=0;i<N;i++)a.push(Math.random()<.5||Math.random()<.5?1:0);return a};
+  const draw=(fb='')=>{const q=Qs()[step];let f2='';
+    if(step>=2||step===3){const a=sim(),d=a.filter(Boolean).length;f2=`<div class="facts"><h3>F2 garden</h3><label>Number of offspring: <b>${N}</b> <input type="range" id="gN" min="4" max="1000" value="${N}" style="width:100%"></label>${dots(a)}${N>400?`<small>Showing 400 of ${N}</small>`:''}<p><b>${d} ${t[1]} : ${N-d} ${t[2]}</b> → ${(d/Math.max(1,N-d)).toFixed(2)} : 1 (predicted 3 : 1). Bigger samples land closer to 3 : 1.</p><button class="btn alt" data-g>Grow again</button></div>`}
+    el.innerHTML=`<p class="prompt"><b>${t[0]}</b> — ${t[1]} is dominant, ${t[2]} is recessive.</p>
+    <div class="row"><b>P:</b>${dots([1,1,1,1])}<b>×</b>${dots([0,0,0,0])}</div>${step>=1?`<div class="row"><b>F1:</b>${dots([1,1,1,1,1,1,1,1])} all ${t[3]}${t[3].toLowerCase()}</div>`:''}${f2}
+    ${step<3?`<div class="qh">${q.q}</div><div class="opts">${shuf(q.o.map((x,i)=>[x,i])).map(([x,i])=>`<button class="opt" data-i="${i}">${esc(x)}</button>`).join('')}</div>`:`<div class="row"><button class="btn" data-new>Try another trait</button></div>`}<div class="fb">${fb}</div>`;
+    const r=el.querySelector('#gN');if(r)r.onchange=()=>{N=+r.value;draw(fb)}};
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('new' in b.dataset)return start();if('g' in b.dataset)return draw();
+    if(!b.dataset.i)return;const ok=b.dataset.i==='0';award(ok,b);const W=[`The dominant trait hides the recessive one, so every F1 plant is ${t[1]}.`,`${t[3]}${t[3].toLowerCase()} × ${t[3]}${t[3].toLowerCase()}: three of four boxes carry ${t[3]}.`,'The Punnett square gives 1 : 2 : 1.'][step];
+    step++;draw(`<span class="${ok?'ok':'no'}">${ok?'Correct!':'Not quite.'}</span> ${W}`)};
+  const start=()=>{t=pick(TR);step=0;draw()};start();
+}
+const PT=[['B','Brown eyes','Blue eyes'],['T','Tall','Short'],['Y','Yellow seeds','Green seeds'],['F','Freckles','No freckles'],['G','Grey fur','White fur'],['C','Wrinkled wings','Extended wings'],['R','Red eyes','White eyes']];
+const genoGame=el=>mcq(el,{n:8,title:'Read the genotype.',make:()=>{const[L,D,R]=pick(PT),l=L.toLowerCase(),gs=[L+L,L+l,l+l],g=pick(gs),k=gs.indexOf(g);const t=Math.random();
+ if(t<.4)return{q:`${L} = ${D}, ${l} = ${R}. What is the phenotype of ${g}?`,opts:[k<2?D:R,k<2?R:D,'Half and half','Cannot be predicted'],a:0,why:k===1?'Heterozygous: the dominant trait shows and the recessive is masked.':k===0?'Two dominant alleles.':'Recessive traits show only when homozygous.'};
+ if(t<.75)return{q:`Is ${g} homozygous dominant, heterozygous or homozygous recessive?`,opts:['Homozygous dominant','Heterozygous','Homozygous recessive'],a:k,why:'Same letters = homozygous; different letters = heterozygous.'};
+ return pick([{q:`${L} = ${D}, ${l} = ${R}. A plant or animal showing “${R}” must be…`,opts:[l+l,L+L,L+l,`${L+L} or ${L+l}`],a:0,why:'Recessive phenotype = homozygous recessive.'},{q:`${L} = ${D}, ${l} = ${R}. An individual showing “${D}” could be…`,opts:[`${L+L} or ${L+l}`,l+l,`Only ${L+l}`,`Only ${L+L}`],a:0,why:'The phenotype does not always show the genotype.'}])}});
+function punnettGame(el){
+  let tr,pa,pb,cells,checked;
+  const PAIRS=[[1,1],[1,0],[2,0],[2,1],[1,2],[0,1],[1,1]];
+  const gt=n=>{const[L]=tr,l=L.toLowerCase();return[l+l,L+l,L+L][n]};
+  const norm=(a,b)=>a===a.toUpperCase()?a+b:b+a;
+  const start=()=>{tr=pick(PT);[pa,pb]=pick(PAIRS).map(gt);cells=[-1,-1,-1,-1];checked=false;draw()};
+  const ans=()=>{const r=[];for(const x of pb)for(const y of pa)r.push(norm(x,y));return r};
+  const draw=(fb='')=>{const[L,D,R]=tr,l=L.toLowerCase(),C=[L+L,L+l,l+l],A=ans();
+    el.innerHTML=`<p class="prompt">${L} = ${D} (dominant), ${l} = ${R}. Cross <b>${pa}</b> × <b>${pb}</b>. Tap each box to choose its genotype, then check.</p>
+    <style>.ps{display:grid;grid-template-columns:52px repeat(2,minmax(0,110px));gap:6px;font:600 22px Fredoka,sans-serif;text-align:center}.ps>span{display:grid;place-items:center}.ps button{height:84px;border-radius:14px;border:2px solid var(--line);background:var(--cell);font:inherit}.ps button.good{border-color:var(--ok);background:light-dark(#e7f7ef,#14352a)}.ps button.bad{border-color:var(--no)}</style>
+    <div class="ps"><span></span><span style="color:var(--pink)">${pa[0]}</span><span style="color:var(--pink)">${pa[1]}</span>${[0,1].map(r=>`<span style="color:var(--pur)">${pb[r]}</span>${[0,1].map(c=>{const i=r*2+c;return`<button data-c="${i}" class="${checked?(C[cells[i]]===A[i]?'good':'bad'):''}">${cells[i]<0?'?':C[cells[i]]}</button>`}).join('')}`).join('')}</div>
+    ${checked?'':'<div class="row"><button class="btn pk" data-k>Check square</button></div>'}<div class="fb">${fb}</div>`};
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if('new' in d)return start();
+    if(d.c&&!checked){cells[+d.c]=(cells[+d.c]+1)%3;return draw()}
+    if('k' in d){if(cells.includes(-1))return draw('Fill every box first.');checked=true;const[L,D,R]=tr,l=L.toLowerCase(),C=[L+L,L+l,l+l],A=ans(),ok=cells.every((c,i)=>C[c]===A[i]);award(ok,b);
+      const dom=A.filter(g=>g[0]===L).length;const optsR=shuf([4,3,2,1,0].filter(x=>x!==dom)).slice(0,3).concat(dom);
+      draw(`<span class="${ok?'ok':'no'}">${ok?'Square correct!':'Some boxes are wrong'}</span> — the answer is ${A.join(', ')}.<div class="qh" style="margin-top:12px">Now choose the phenotype ratio:</div><div class="opts">${shuf(optsR).map(x=>`<button class="opt" data-r="${x}" data-a="${dom}">${x} ${D} : ${4-x} ${R}</button>`).join('')}</div>`)}
+    if(d.r){const ok=d.r===d.a;award(ok,b);el.querySelectorAll('.opt').forEach(o=>{o.disabled=true;if(o.dataset.r===d.a)o.classList.add('right');else if(o===b)o.classList.add('wrong')});
+      el.querySelector('.fb').insertAdjacentHTML('beforeend',`<p><span class="${ok?'ok':'no'}">${ok?'Correct!':'Not quite.'}</span> Count the boxes with at least one ${tr[0]}.</p><button class="btn" data-new>New cross</button>`)}};
+  start();
+}
+const lawsGame=el=>classifyGame(el,{prompt:'Which of Mendel’s laws does this describe?',bins:[['s','Law of segregation'],['i','Law of independent assortment']],items:[
+ ['The two alleles for a trait separate during meiosis','s'],['Each gamete gets only one allele for each gene','s'],['At fertilization the two alleles for a trait unite again','s'],['Explains the 3 : 1 ratio of a monohybrid cross','s'],['Genes on separate chromosomes sort independently','i'],['Getting yellow seeds does not affect getting round seeds','i'],['Every allele combination is equally likely in the gametes','i'],['Explains the 9 : 3 : 3 : 1 ratio of a dihybrid cross','i']]});
+const gametesOf=g=>{const a=[g[0],g[1]],b=[g[2],g[3]],s=new Set();a.forEach(x=>b.forEach(y=>s.add(x+y)));return[...s]};
+const gameteGame=el=>mcq(el,{n:6,title:'Gamete maker: each gamete gets one allele of each gene.',make:()=>{const Y=pick(['YY','Yy','yy']),R=pick(['RR','Rr','rr']),g=Y+R,v=gametesOf(g),all=['YR','Yr','yR','yr'];
+ if(v.length===4){const bad=pick(['Yy','Rr','YyR','YYr']);return{q:`Which gamete can NOT come from ${g}?`,opts:[bad,...shuf(v).slice(0,3)],a:0,why:`${g} makes YR, Yr, yR and yr. A gamete never has two alleles of one gene.`}}
+ const right=pick(v),wrong=all.filter(x=>!v.includes(x));return{q:`Which gamete CAN come from ${g}?`,opts:[right,...shuf(wrong.concat(['Yy','Rr'])).slice(0,3)],a:0,why:`${g} can only make ${v.join(' and ')}.`}}});
+function dihyGame(el){
+  const G=['YR','Yr','yR','yr'],P=[['Yellow, round','#f2c230'],['Yellow, wrinkled','#c99a1e'],['Green, round','#5fae4e'],['Green, wrinkled','#2f6b38']];
+  const ph=g=>(g.includes('Y')?0:2)+(g.includes('R')?0:1);
+  const cellG=(a,b)=>[a[0],b[0]].sort().join('')+[a[1],b[1]].sort().join('');
+  const sq=[];G.forEach(r=>G.forEach(c=>sq.push(cellG(r,c))));
+  let tgt,got;const next=()=>{tgt=Math.random()*4|0;got=new Set()};
+  const draw=(fb='')=>{const need=sq.filter(g=>ph(g)===tgt).length;
+    el.innerHTML=`<p class="prompt">YyRr × YyRr. Tap every square with <b style="color:var(--pink)">${P[tgt][0]}</b> seeds (${got.size} / ${need} found).</p>
+    <style>.dh{display:grid;grid-template-columns:44px repeat(4,minmax(0,1fr));gap:4px;max-width:520px;font-weight:800;text-align:center}.dh>span{display:grid;place-items:center}.dh button{min-height:54px;border-radius:10px;border:2px solid var(--line);background:var(--card);font:700 15px Nunito}.dh button.f{color:#fff;border-color:var(--ink)}</style>
+    <div class="dh"><span></span>${G.map(g=>`<span style="color:var(--pink)">${g}</span>`).join('')}${G.map((r,i)=>`<span style="color:var(--pur)">${r}</span>${G.map((c,j)=>{const k=i*4+j,g=sq[k],f=got.has(k);return`<button data-k="${k}" class="${f?'f':''}" style="${f?'background:'+P[ph(g)][1]:''}">${g}</button>`}).join('')}`).join('')}</div>
+    <div class="fb">${fb}</div><div style="max-width:520px">${P.map((p,i)=>{const n=sq.filter(g=>ph(g)===i).length;return`<div class="row" style="margin:4px 0"><span style="width:130px;font-weight:800">${p[0]}</span><span style="flex:1;height:16px;border-radius:8px;background:var(--line)"><span style="display:block;height:100%;width:${n/9*100}%;background:${p[1]};border-radius:8px"></span></span><b>${n}</b></div>`}).join('')}<small>9 : 3 : 3 : 1</small></div>`};
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.k;if(isNaN(k)||got.has(k))return;
+    if(ph(sq[k])===tgt){award(1,b);got.add(k);const need=sq.filter(g=>ph(g)===tgt).length;if(got.size===need){const done=P[tgt][0];next();return draw(`<span class="ok">All ${need} ${done} squares found!</span> New target.`)}draw()}
+    else{award(0,b);draw(`<span class="no">${sq[k]}</span> is ${P[ph(sq[k])][0].toLowerCase()}.`)}};
+  next();draw();
+}
+
+// ---------- Human inheritance games ----------
+function testGame(el){
+  let hid,pups,over;
+  const start=()=>{hid=Math.random()<.5?'BB':'Bb';pups=[];over=false;draw()};
+  const pup=b=>`<svg viewBox="0 0 60 50" width="54" aria-label="${b?'black':'white'} pup"><ellipse cx="30" cy="30" rx="24" ry="16" fill="${b?'#2b2233':'#fbf7ef'}" stroke="var(--ink)" stroke-width="2"/><circle cx="14" cy="18" r="6" fill="${b?'#2b2233':'#fbf7ef'}" stroke="var(--ink)" stroke-width="2"/><circle cx="46" cy="26" r="2.5" fill="${b?'#fff':'#2b2233'}"/></svg>`;
+  const draw=(fb='')=>{const w=pups.filter(p=>!p).length;
+    el.innerHTML=`<p class="prompt">Black fur (B) is dominant over white (b). This black guinea pig is either <b>BB</b> or <b>Bb</b>. Breed it with a white (bb) guinea pig as many times as you like, then make your call.</p>
+    <div class="row" style="align-items:flex-start"><div class="facts" style="text-align:center">${pup(1)}<br><b>Mystery ${over?hid:'B?'}</b></div><b style="font-size:26px;align-self:center">×</b><div class="facts" style="text-align:center">${pup(0)}<br><b>bb</b></div></div>
+    <div class="row">${over?'':'<button class="btn" data-b>Breed one pup</button><button class="btn alt" data-b5>Breed five</button>'}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px">${pups.map(pup).join('')}</div><p><b>${pups.length-w} black : ${w} white</b></p>
+    ${over?'<button class="btn" data-new>New mystery guinea pig</button>':'<div class="row"><b>Your call:</b><button class="btn pk" data-g="BB">It is BB</button><button class="btn pk" data-g="Bb">It is Bb</button></div>'}<div class="fb">${fb}</div>`};
+  const breed=()=>pups.push(hid==='BB'||Math.random()<.5?1:0);
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if('new' in d)return start();if('b' in d){breed();return draw()}if('b5' in d){for(let i=0;i<5;i++)breed();return draw()}
+    if(d.g){const ok=d.g===hid;award(ok,b);over=true;draw(`<span class="${ok?'ok':'no'}">${ok?'Correct!':'Wrong call.'}</span> It was <b>${hid}</b>. ${hid==='Bb'?'Bb × bb gives a 1 : 1 ratio, so white pups appear.':'BB × bb gives 100% black (Bb) offspring.'} One white pup proves Bb; many black pups and no white suggest BB.`)}};
+  start();
+}
+const SYM=[['<rect x="18" y="18" width="44" height="44" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/>','Unaffected male'],['<circle cx="40" cy="40" r="23" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/>','Unaffected female'],[`<rect x="18" y="18" width="44" height="44" fill="${PK}" stroke="var(--ink)" stroke-width="3"/>`,'Affected male'],[`<circle cx="40" cy="40" r="23" fill="${PK}" stroke="var(--ink)" stroke-width="3"/>`,'Affected female'],[`<rect x="18" y="18" width="44" height="44" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/><rect x="18" y="18" width="22" height="44" fill="${PK}"/><rect x="18" y="18" width="44" height="44" fill="none" stroke="var(--ink)" stroke-width="3"/>`,'Carrier male'],[`<circle cx="40" cy="40" r="23" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/><path d="M40 17a23 23 0 0 0 0 46z" fill="${PK}"/><circle cx="40" cy="40" r="23" fill="none" stroke="var(--ink)" stroke-width="3"/>`,'Carrier female'],['<rect x="2" y="28" width="20" height="20" fill="none" stroke="var(--ink)" stroke-width="2"/><circle cx="68" cy="38" r="11" fill="none" stroke="var(--ink)" stroke-width="2"/><line x1="22" y1="38" x2="57" y2="38" stroke="var(--pink)" stroke-width="4"/>','Marriage (mating) line'],['<line x1="10" y1="26" x2="70" y2="26" stroke="var(--pink)" stroke-width="4"/><line x1="10" y1="26" x2="10" y2="50" stroke="var(--pink)" stroke-width="4"/><line x1="70" y1="26" x2="70" y2="50" stroke="var(--pink)" stroke-width="4"/><line x1="40" y1="8" x2="40" y2="26" stroke="var(--ink)" stroke-width="2"/>','Sibling line (children of a couple)']];
+const symGame=el=>mcq(el,{n:8,title:'Pedigree symbols: what does this symbol mean?',make:()=>{const i=Math.random()*SYM.length|0;return{html:`<svg viewBox="0 0 80 80" style="max-width:140px">${SYM[i][0]}</svg>`,opts:opts4(SYM[i][1],SYM.map(s=>s[1])),a:0,why:'Squares are males, circles are females; filled = affected, half-filled = carrier.'}}});
+const PEDS=[{m:'r',p:['m0','f0'],kids:['m1','f0','f0','m0'],mi:2,sp:'m0',gk:['m0','f1','m0']},{m:'r',p:['m0','f0'],kids:['f1','m0','m0'],mi:1,sp:'f0',gk:['f0','m1']},{m:'r',p:['m1','f0'],kids:['f0','m0','f0'],mi:0,sp:'m0',gk:['m1','f0','f0']},{m:'d',p:['m1','f1'],kids:['m1','f0','f1'],mi:0,sp:'f0',gk:['f1','m0','m1']},{m:'d',p:['m1','f1'],kids:['f0','m1','m0'],mi:1,sp:'f0',gk:['m1','f0']},{m:'d',p:['m0','f1'],kids:['m1','f0','f1'],mi:0,sp:'f1',gk:['f0','m1','f1']}];
+function pedSVG(t){
+  const W=380,Y=[34,124,214],S=24;let L='',P='';
+  const sym=(x,y,s)=>{const f=s[1]==='1'?PK:'var(--card)';return s[0]==='m'?`<rect x="${x-S/2}" y="${y-S/2}" width="${S}" height="${S}" fill="${f}" stroke="var(--ink)" stroke-width="2.5"/>`:`<circle cx="${x}" cy="${y}" r="${S/2}" fill="${f}" stroke="var(--ink)" stroke-width="2.5"/>`};
+  const g1=[170,240];L+=ln(g1[0],Y[0],g1[1],Y[0]);P+=sym(g1[0],Y[0],t.p[0])+sym(g1[1],Y[0],t.p[1]);
+  const kids=[...t.kids],mk=kids.splice(t.mi,1)[0];kids.push(mk);
+  const n2=kids.length+1,st=Math.min(78,300/(n2-1)),x0=205-st*(n2-1)/2,xs=kids.map((_,j)=>x0+j*st),sx=x0+kids.length*st,mid=205;
+  L+=ln(mid,Y[0],mid,Y[0]+45)+ln(xs[0],Y[0]+45,xs[xs.length-1],Y[0]+45);xs.forEach((x,j)=>{L+=ln(x,Y[0]+45,x,Y[1]);P+=sym(x,Y[1],kids[j])});
+  const mx=xs[xs.length-1];L+=ln(mx,Y[1],sx,Y[1]);P+=sym(sx,Y[1],t.sp);
+  const m2=(mx+sx)/2,n3=t.gk.length,s3=60;let x3=m2-s3*(n3-1)/2;x3=Math.max(50,Math.min(W-24-s3*(n3-1),x3));const xs3=t.gk.map((_,j)=>x3+j*s3);
+  L+=ln(m2,Y[1],m2,Y[1]+45)+ln(Math.min(xs3[0],m2),Y[1]+45,Math.max(xs3[n3-1],m2),Y[1]+45);xs3.forEach((x,j)=>{L+=ln(x,Y[1]+45,x,Y[2]);P+=sym(x,Y[2],t.gk[j])});
+  const lab=['I','II','III'].map((r,i)=>`<text x="12" y="${Y[i]+6}" style="font:700 16px Fredoka">${r}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} 240" role="img" aria-label="Pedigree">${lab}${L}${P}</svg>`;
+}
+const pedGame=el=>mcq(el,{n:6,title:'Read the pedigree (pink = affected).',make:()=>{const t=pick(PEDS),all=[...t.p,...t.kids,t.sp,...t.gk],am=all.filter(s=>s==='m1').length,af=all.filter(s=>s==='f1').length,h=pedSVG(t),r=Math.random();
+ if(r<.4)return{html:h+'Is this trait dominant or recessive?',opts:t.m==='r'?['Recessive','Dominant']:['Dominant','Recessive'],a:0,why:t.m==='r'?'Two unaffected parents have an affected child, so both parents must be carriers.':'Two affected parents have an unaffected child, which is only possible if the trait is dominant and both parents are heterozygous.'};
+ if(r<.6)return{html:h+'How many affected males are shown?',opts:opts4(String(am),['0','1','2','3','4'].filter(x=>x!=am)),a:0,why:'Count the filled squares.'};
+ if(r<.8)return{html:h+'How many affected females are shown?',opts:opts4(String(af),['0','1','2','3','4'].filter(x=>x!=af)),a:0,why:'Count the filled circles.'};
+ return t.m==='r'?{html:h+'This trait is recessive. An unaffected couple has an affected child. What are the parents’ genotypes?',opts:['Aa × Aa (both carriers)','AA × AA','aa × aa','AA × aa'],a:0,why:'Each parent must pass on one recessive allele while showing the dominant trait.'}:{html:h+'This trait is dominant. Can two unaffected parents have an affected child?',opts:['No','Yes, often','Only boys','Only in generation III'],a:0,why:'Unaffected parents are both aa, so they cannot pass on the dominant allele.'}}});
+const disGame=el=>classifyGame(el,{prompt:'What kind of disorder is this?',bins:[['r','Recessive'],['d','Dominant'],['c','Chromosome number']],items:[
+ ['Cystic fibrosis','r'],['Tay-Sachs disease','r'],['Huntington’s disease','d'],['Polydactyly','d'],['Down syndrome (trisomy 21)','c'],['Turner syndrome (45, X)','c'],['Klinefelter syndrome (XXY)','c'],['Thick mucus clogs the lungs and pancreas','r','Cystic fibrosis'],['Affects the nervous system; one allele is enough','d','Huntington’s disease'],['Extra fingers or toes passed from an affected parent','d','Polydactyly'],['Two carrier parents have an affected child','r']]});
+
+// Which games belong to each process
+const GAMES={
+ size:[['Grow & divide',savGame]],pack:[['Size order',packGame]],divide:[['Which cells divide?',divideGame],['Why divide?',whyGame]],
+ cycle:[['Cycle wheel',wheelGame],['Sort the events',cycSortGame]],mitosis:[['Watch the stages',mitosisViewer],['Order PMAT',pmatOrder],['Match the events',pmatSort],['Microscope',scopeGame]],
+ regulate:[['Cyclin switch',cyclinGame],['Checkpoint inspector',checkGame]],cancer:[['Sort it',cancerGame]],
+ number:[['Chromosome maths',numGame],['Haploid or diploid?',ploidyGame]],sex:[['Fertilization lab',sexGame]],stages:[['Order the stages',meiOrder],['Match the events',meiSort]],
+ cross:[['Crossing-over lab',crossGame]],assort:[['Metaphase I flipper',assortGame]],compare:[['Sort it',compareGame]],nondis:[['Karyotype clinic',nondisGame]],stem:[['Sort it',stemGame]],
+ vocab:[['Term match',vocabGame]],peas:[['Why peas?',peasGame],['Pollination',pollGame]],gens:[['Mendel’s garden',gensGame]],geno:[['Genotype reader',genoGame]],
+ punnett:[['Punnett builder',punnettGame]],laws:[['Sort the laws',lawsGame]],dihybrid:[['Gamete maker',gameteGame],['16-square hunt',dihyGame]],
+ test:[['Mystery guinea pig',testGame]],pedigree:[['Symbols',symGame],['Read the pedigree',pedGame]],disorders:[['Sort it',disGame]]
+};
+// ---------- State ----------
+const KEY='cellLabArcade.v1';
+const DEF_BANK=()=>DQ.map((d,i)=>({id:'d'+i,l:d[0],p:d[1],q:d[2],o:d[3],a:d[4],w:d[5]}));
+let S;
+const fresh=()=>({score:0,best:0,right:0,wrong:0,streak:0,pr:10,pw:5,seen:{},bank:null,players:{},cur:''});
+const STAT=['score','best','right','wrong','streak','seen'],NEWP=()=>({score:0,best:0,right:0,wrong:0,streak:0,seen:{}});
+function save(){if(S.cur)S.players[S.cur]=JSON.parse(JSON.stringify(Object.fromEntries(STAT.map(k=>[k,S[k]]))));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof sync==='function')sync()}
+const bank=()=>S.bank||(S.bank=DEF_BANK());
+const LN=id=>LESSONS.find(l=>l.id===id);
+const PN=(l,p)=>LN(l)?.procs.find(x=>x.id===p);
+const toMcq=b=>({q:b.q,opts:b.o,a:b.a,why:b.w});
+
+function hud(){const u=document.getElementById('hUser');u.textContent=S.cur?(S.curName||'Player')+' · sign out':'Sign in';document.getElementById('hScore').textContent=S.score+' pts';document.getElementById('hStreak').textContent='Streak '+S.streak;document.getElementById('hAcc').textContent=`${S.right} ✓ · ${S.wrong} ✗`}
+function award(ok,el){const d=ok?S.pr:-S.pw;S.score+=d;ok?S.right++:S.wrong++;S.streak=ok?S.streak+1:0;S.best=Math.max(S.best,S.score);save();hud();
+  const r=el&&el.getBoundingClientRect?el.getBoundingClientRect():{left:innerWidth/2,top:90,width:0};const f=document.createElement('span');f.className='float';f.textContent=(d>0?'+':'')+d;f.style.color=ok?'var(--ok)':'var(--no)';f.style.left=(r.left+r.width/2-18)+'px';f.style.top=(r.top-8)+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),1000)}
+
+// ---------- Views ----------
+const app=document.getElementById('app');
+const TILE_ART={
+ cell:()=>stageSVG(4),
+ meiosis:()=>`<svg viewBox="0 0 240 120">${[40,100,160,220].map((x,i)=>`<circle cx="${x-10}" cy="60" r="26" fill="var(--cell)" stroke="${PK}" stroke-width="3"/>`+V(x-14,60,COL[i],1)).join('')}</svg>`,
+ mendel:()=>`<svg viewBox="0 0 240 120"><path d="M20 70Q120 0 220 60Q130 110 20 70Z" fill="#5fae4e" stroke="#2f6b38" stroke-width="3"/>${[60,95,130,165].map((x,i)=>`<circle cx="${x}" cy="${62-i*2}" r="14" fill="${i===2?'#5fae4e':'#f2c230'}" stroke="#2f6b38" stroke-width="2"/>`).join('')}</svg>`,
+ human:()=>pedSVG(PEDS[0])
+};
+function home(){
+  const nq=bank().length;
+  app.innerHTML=`<section class="hero"><div class="wrap"><div><h1>Play your way through cell division and genetics</h1><p>Four lessons, ${LESSONS.reduce((a,l)=>a+l.procs.length,0)} processes, a hands-on game for each one and a quiz bank of ${nq} questions you can change. Right answers earn <b>+${S.pr}</b>, wrong answers cost <b>−${S.pw}</b>.</p><div class="row"><a class="btn pk big" href="#cell" style="text-decoration:none">Start playing</a><a class="btn alt" href="#mixed" style="text-decoration:none">Mixed quiz</a><a class="btn alt" href="#editor" style="text-decoration:none">Edit questions</a></div></div>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:#ffffff10;border-radius:20px;padding:10px">${[0,1,2,3,4,5].map(s=>`<div style="background:var(--card);border-radius:14px;padding:4px;text-align:center">${stageSVG(s)}<small style="font-weight:800;color:var(--ink)">${STAGES[s]}</small></div>`).join('')}</div></div></section>
+  <div class="wrap"><div class="lessons">${LESSONS.map(l=>{const done=l.procs.filter(p=>S.seen[p.id]).length;return`<a class="ltile" href="#${l.id}">${TILE_ART[l.id]()}<h2>${l.name}</h2><small>${l.procs.length} processes · ${bank().filter(b=>b.l===l.id).length} quiz questions</small><div class="bar"><i style="width:${done/l.procs.length*100}%"></i></div><small>${done} of ${l.procs.length} explored</small></a>`}).join('')}</div>
+  <div class="row" style="margin-top:22px"><b>Best score: ${S.best} pts</b></div></div>`;
+}
+function lesson(L){
+  app.innerHTML=`<div class="wrap"><a class="crumb" href="#">← All lessons</a><div class="top"><h1>${L.name}</h1><a class="btn pk" href="#${L.id}-quiz" style="text-decoration:none">Lesson quiz</a></div>
+  <div class="procs">${L.procs.map((p,i)=>`<a class="proc" href="#${L.id}-${p.id}"><em>Process ${i+1}${S.seen[p.id]?' · played':''}</em><b>${p.name}</b><span>${p.blurb}</span><em style="color:var(--pur)">${GAMES[p.id].length} game${GAMES[p.id].length>1?'s':''} + ${bank().filter(b=>b.p===p.id).length} quiz questions</em></a>`).join('')}</div></div>`;
+}
+function procPage(L,P){
+  S.seen[P.id]=1;save();const G=GAMES[P.id];let cur=0;const i=L.procs.indexOf(P),nx=L.procs[i+1];
+  app.innerHTML=`<div class="wrap"><a class="crumb" href="#${L.id}">← ${L.name}</a><div class="top"><h1>${P.name}</h1>${nx?`<a class="btn alt" href="#${L.id}-${nx.id}" style="text-decoration:none">Next: ${nx.name}</a>`:`<a class="btn pk" href="#${L.id}-quiz" style="text-decoration:none">Lesson quiz</a>`}</div>
+  <div class="ppage"><aside class="facts"><h3>What happens</h3><ul>${P.facts.map(f=>`<li>${f}</li>`).join('')}</ul></aside>
+  <div><div class="tabs" id="tabs">${G.map((g,k)=>`<button data-t="${k}" class="${k?'':'on'}">${g[0]}</button>`).join('')}<button class="q" data-t="q">Quiz (${bank().filter(b=>b.l===L.id&&b.p===P.id).length})</button></div><div class="stage" id="stage"></div></div></div></div>`;
+  const stage=document.getElementById('stage'),tabs=document.getElementById('tabs');
+  const show=t=>{tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===String(t)));stage.onclick=null;
+    if(t==='q'){stage.innerHTML='';const box=document.createElement('div');stage.append(box);mcq(box,{n:10,title:`Quiz: ${P.name}`,list:()=>bank().filter(b=>b.l===L.id&&b.p===P.id).map(toMcq)});stage.insertAdjacentHTML('beforeend',`<p style="margin-top:14px"><a href="#editor" data-ef="${L.id}|${P.id}">Change these questions →</a></p>`)}
+    else G[t][1](stage)};
+  tabs.onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.t==='q'?'q':+b.dataset.t)};
+  show(0);
+}
+function quizPage(title,back,list){
+  app.innerHTML=`<div class="wrap"><a class="crumb" href="${back}">← Back</a><div class="top"><h1>${title}</h1></div><div class="stage" id="stage"></div></div>`;
+  mcq(document.getElementById('stage'),{n:10,list});
+}
+
+// ---------- Quiz editor ----------
+let EF={l:'',p:'',edit:null};
+function procOpts(l,sel,any){const L=LN(l);return(any?'<option value="">All processes</option>':'')+(L?L.procs.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${p.name}</option>`).join(''):'')}
+function lessonOpts(sel,any){return(any?'<option value="">All lessons</option>':'')+LESSONS.map(l=>`<option value="${l.id}" ${l.id===sel?'selected':''}>${l.name}</option>`).join('')}
+function editor(){
+  app.innerHTML=`<style>.eg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start}@media(max-width:860px){.eg{grid-template-columns:minmax(0,1fr)}}
+  .eg form,.eg .lst,.set{background:var(--card);border-radius:20px;padding:18px;box-shadow:0 6px 22px #2e1a5e14}label{display:block;font-weight:800;font-size:14px;margin:10px 0 4px}
+  input[type=text],input[type=number],select,textarea{width:100%;font-size:16px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);min-height:44px}textarea{min-height:70px}
+  .orow{display:flex;gap:8px;align-items:center;margin:6px 0}.orow input[type=radio]{width:24px;height:24px;flex:none;accent-color:var(--ok)}
+  .qi{border-bottom:2px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}.qi small{color:var(--mute);font-weight:700}.qi .ok{font-size:14px}
+  .qi .b{display:flex;gap:6px;grid-row:span 3;align-items:start}.qi button{min-height:40px;padding:6px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);font-weight:800}
+  .lst .items{max-height:620px;overflow:auto}.set{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}</style>
+  <div class="wrap"><a class="crumb" href="#">← All lessons</a><div class="top"><h1>Quiz editor</h1><span>Changes save in this browser.</span></div>
+  <div class="eg"><form id="edForm"><h2 id="edH" style="font-size:22px">Add a question</h2>
+   <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"><div><label for="edL">Lesson</label><select id="edL"></select></div><div><label for="edP">Process</label><select id="edP"></select></div></div>
+   <label for="edQ">Question</label><textarea id="edQ" required></textarea>
+   <label>Answer options — tick the correct one (2 to 6 options)</label><div id="edO">${[0,1,2,3,4,5].map(i=>`<div class="orow"><input type="radio" name="edA" id="edA${i}" value="${i}" ${i?'':'checked'} aria-label="Option ${i+1} is correct"><input type="text" id="edO${i}" placeholder="Option ${i+1}${i>1?' (optional)':''}"></div>`).join('')}</div>
+   <label for="edW">Explanation shown after answering (optional)</label><textarea id="edW"></textarea>
+   <div class="row"><button class="btn" type="submit" id="edSave">Add question</button><button class="btn alt" type="button" id="edClear">Clear</button></div><div class="fb" id="edFb"></div></form>
+  <div class="lst"><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"><div><label for="fL">Show lesson</label><select id="fL">${lessonOpts(EF.l,1)}</select></div><div><label for="fP">Show process</label><select id="fP">${procOpts(EF.l,EF.p,1)}</select></div></div>
+   <label for="fS">Search</label><input type="text" id="fS" placeholder="Search questions"><p id="cnt" style="font-weight:800"></p><div class="items" id="items"></div></div></div>
+  <div class="set"><div><h3>Points</h3><label for="ptR">Points for a right answer</label><input type="number" id="ptR" min="1" max="100" value="${S.pr}"><label for="ptW">Points lost for a wrong answer</label><input type="number" id="ptW" min="0" max="100" value="${S.pw}"><div class="row"><button class="btn alt" id="rsScore" type="button">Reset my score</button></div></div>
+   <div><h3>Share or back up questions</h3><p>Copy the question bank and paste it into another browser or send it to students.</p><div class="row"><button class="btn" id="cpy" type="button">Copy question bank</button></div><label for="imp">Paste a copied question bank</label><textarea id="imp" placeholder='[{"l":"cell","p":"size","q":"…","o":["…","…"],"a":0}]'></textarea><div class="row"><button class="btn alt" id="impAdd" type="button">Add to my questions</button><button class="btn alt" id="impRep" type="button">Replace my questions</button></div><div class="fb" id="impFb"></div></div>
+   <div><h3>Start over</h3><p>Put back the ${DQ.length} original questions written from your slides. Your own questions will be removed.</p><button class="btn pk" id="rst" type="button">Restore original questions</button></div></div></div>`;
+  const $=i=>document.getElementById(i);
+  const fillSel=(l,p)=>{$('edL').innerHTML=lessonOpts(l);$('edP').innerHTML=procOpts($('edL').value,p)};
+  const clearForm=()=>{EF.edit=null;$('edH').textContent='Add a question';$('edSave').textContent='Add question';fillSel(EF.l||'cell',EF.p);['edQ','edW',0,1,2,3,4,5].forEach(k=>{$(typeof k==='number'?'edO'+k:k).value=''});$('edA0').checked=true};
+  const list=()=>{const s=$('fS').value.toLowerCase();const it=bank().filter(b=>(!EF.l||b.l===EF.l)&&(!EF.p||b.p===EF.p)&&(!s||(b.q+b.o.join(' ')).toLowerCase().includes(s)));
+    $('cnt').textContent=`${it.length} question${it.length===1?'':'s'}`;
+    $('items').innerHTML=it.map(b=>`<div class="qi"><b>${esc(b.q)}</b><div class="b"><button data-ed="${esc(b.id)}" type="button">Edit</button><button data-del="${esc(b.id)}" type="button">Delete</button></div><small>${esc(LN(b.l)?.short||b.l)} · ${esc(PN(b.l,b.p)?.name||b.p)}</small><span class="ok">✓ ${esc(b.o[b.a])}</span></div>`).join('')||'<p>No questions match.</p>'};
+  clearForm();list();
+  $('edL').onchange=()=>{$('edP').innerHTML=procOpts($('edL').value)};
+  $('fL').onchange=()=>{EF.l=$('fL').value;EF.p='';$('fP').innerHTML=procOpts(EF.l,'',1);if(!EF.edit)fillSel(EF.l||'cell');list()};
+  $('fP').onchange=()=>{EF.p=$('fP').value;if(!EF.edit)fillSel(EF.l||'cell',EF.p);list()};
+  $('fS').oninput=list;
+  $('edClear').onclick=()=>{clearForm();$('edFb').textContent=''};
+  $('edForm').onsubmit=e=>{e.preventDefault();const raw=[0,1,2,3,4,5].map(i=>$('edO'+i).value.trim()),ai=+document.querySelector('input[name=edA]:checked').value,q=$('edQ').value.trim();
+    if(!q)return $('edFb').innerHTML='<span class="no">Write a question first.</span>';
+    if(!raw[ai])return $('edFb').innerHTML='<span class="no">The ticked correct option is empty.</span>';
+    const o=[],a=raw.slice(0,ai).filter(Boolean).length;raw.forEach(x=>x&&o.push(x));if(o.length<2)return $('edFb').innerHTML='<span class="no">Give at least two options.</span>';
+    const rec={id:EF.edit||'u'+Date.now().toString(36),l:$('edL').value,p:$('edP').value,q,o,a,w:$('edW').value.trim()};
+    const B=bank(),k=B.findIndex(b=>b.id===rec.id);if(k>=0)B[k]=rec;else B.push(rec);save();
+    $('edFb').innerHTML=`<span class="ok">${k>=0?'Question updated.':'Question added.'}</span>`;clearForm();list()};
+  $('items').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.del){if(b.textContent!=='Sure?'){b.textContent='Sure?';return}S.bank=bank().filter(x=>x.id!==b.dataset.del);save();list();return}
+    if(b.dataset.ed){const r=bank().find(x=>x.id===b.dataset.ed);if(!r)return;EF.edit=r.id;$('edH').textContent='Edit question';$('edSave').textContent='Save changes';fillSel(r.l,r.p);$('edQ').value=r.q;$('edW').value=r.w||'';[0,1,2,3,4,5].forEach(i=>$('edO'+i).value=r.o[i]||'');$('edA'+r.a).checked=true;$('edForm').scrollIntoView({behavior:'smooth',block:'start'})}};
+  $('ptR').onchange=()=>{S.pr=Math.max(1,Math.min(100,+$('ptR').value||10));save()};
+  $('ptW').onchange=()=>{S.pw=Math.max(0,Math.min(100,+$('ptW').value||0));save()};
+  $('rsScore').onclick=e=>{const b=e.target;if(b.textContent!=='Sure? Reset'){b.textContent='Sure? Reset';return}Object.assign(S,{score:0,right:0,wrong:0,streak:0});save();hud();b.textContent='Score reset'};
+  $('rst').onclick=e=>{const b=e.target;if(b.textContent!=='Sure? This removes your questions'){b.textContent='Sure? This removes your questions';return}S.bank=DEF_BANK();save();editor()};
+  $('cpy').onclick=async e=>{const t=JSON.stringify(bank().map(({l,p,q,o,a,w})=>({l,p,q,o,a,w})));try{await navigator.clipboard.writeText(t);e.target.textContent='Copied!'}catch(err){$('imp').value=t;$('impFb').textContent='Copying was blocked — the bank is in the box below; select it and copy.'}};
+  const imp=rep=>{let d;try{d=JSON.parse($('imp').value)}catch(err){return $('impFb').innerHTML='<span class="no">That isn’t a copied question bank.</span>'}
+    if(!Array.isArray(d))return $('impFb').innerHTML='<span class="no">Expected a list of questions.</span>';
+    const ok=d.filter(x=>x&&LN(x.l)&&PN(x.l,x.p)&&typeof x.q==='string'&&Array.isArray(x.o)&&x.o.length>=2&&x.o[x.a]!=null).map((x,i)=>({id:'i'+Date.now().toString(36)+i,l:x.l,p:x.p,q:String(x.q),o:x.o.map(String).slice(0,6),a:+x.a,w:String(x.w||'')}));
+    if(!ok.length)return $('impFb').innerHTML='<span class="no">No valid questions found.</span>';
+    S.bank=rep?ok:bank().concat(ok);save();$('impFb').innerHTML=`<span class="ok">${ok.length} questions ${rep?'loaded':'added'}.</span>`;$('imp').value='';list()};
+  $('impAdd').onclick=()=>imp(0);$('impRep').onclick=()=>imp(1);
+}
+
+// ---------- Info page ----------
+// Fill these in: anything left empty is hidden on the page.
+const CREATOR={name:'Hana Mostafa Mahmoud Abdelwahab',age:'15 years old',role:'Student',about:'',email:'hana.mostafa.170811@gmail.com',phone:'',links:[/* ['Instagram','https://instagram.com/…'] */]};
+function about(){
+  const C=CREATOR,blank=t=>`<span style="color:var(--mute);font-style:italic">${t}</span>`;
+  app.innerHTML=`<style>.ab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:20px;align-items:start}@media(max-width:760px){.ab{grid-template-columns:minmax(0,1fr)}}
+  .card{background:var(--card);border-radius:20px;padding:22px;box-shadow:0 6px 22px #2e1a5e14}.av{width:96px;height:96px;border-radius:50%;background:var(--pink);color:#fff;display:grid;place-items:center;font:600 40px Fredoka,sans-serif;margin-bottom:12px}
+  .lk{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.lk a{background:var(--purL);color:var(--ink);text-decoration:none;font-weight:800;padding:10px 14px;border-radius:12px;min-height:44px;display:inline-flex;align-items:center}</style>
+  <div class="wrap"><a class="crumb" href="#">← Home</a><div class="top"><h1>Info</h1></div><div class="ab">
+  <div class="card"><h3 style="font-size:18px;color:var(--pink);margin-bottom:6px">About the creator</h3><h2 style="font-size:28px">${C.name?esc(C.name):blank('Your name')}</h2><p style="font-weight:800;color:var(--pur)">${C.role?esc(C.role):blank('Your role, school or company')}</p>
+  ${C.about?`<p>${esc(C.about)}</p>`:''}${C.age?`<p><b>Age:</b> ${esc(C.age)}</p>`:''}${C.email?`<p><b>Email:</b> <a href="mailto:${esc(C.email)}">${esc(C.email)}</a></p>`:`<p><b>Email:</b> ${blank('your email')}</p>`}${C.phone?`<p><b>Phone:</b> ${esc(C.phone)}</p>`:''}
+  ${C.links.length?`<div class="lk">${C.links.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}</div>`:''}</div>
+  <div class="card"><h2 style="font-size:24px">About this game</h2><p>Cell Lab Arcade turns four biology lessons — cell reproduction and division, meiosis and sexual reproduction, Mendelian genetics, and patterns of human inheritance — into hands-on games and quizzes. Right answers earn points, wrong answers cost points, and every quiz question can be changed in the quiz editor.</p>
+  <div class="row"><a class="btn" href="#" style="text-decoration:none">Back to home</a><a class="btn alt" href="#cell" style="text-decoration:none">Start playing</a></div></div></div></div>`;
+}
+
+// ---------- Online accounts (Firebase) ----------
+// STEP 1 of the guide: paste your Firebase web app settings here.
+const FIREBASE_CONFIG={apiKey:"AIzaSyAG2F_wqNjAxbyVcU9HvNwlTddus8co06w",authDomain:"cell-lab-arcade.firebaseapp.com",projectId:"cell-lab-arcade",appId:"1:1089489620217:web:3296f3cc2f5fa4c529e628"};
+// STEP 2 of the guide: paste your Web3Forms access key here (it emails you when someone signs up).
+const WEB3FORMS_KEY="0793d1a7-9ea3-4ddf-a7ba-098f874be72c";
+let AUTH=null,DB=null;
+try{if(typeof firebase!=='undefined'&&!FIREBASE_CONFIG.apiKey.startsWith('PASTE')){firebase.initializeApp(FIREBASE_CONFIG);AUTH=firebase.auth();DB=firebase.firestore()}}catch(e){console.error(e)}
+// Progress is saved online in Firestore (collection "players", one document per account), so it follows the player to any device.
+let syncT=null;
+const stats=()=>JSON.parse(JSON.stringify(Object.fromEntries(STAT.map(k=>[k,S[k]]))));
+function pushNow(){clearTimeout(syncT);syncT=null;if(!DB||!S.cur)return Promise.resolve();return DB.collection('players').doc(S.cur).set({...stats(),name:S.curName||'',updated:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).catch(e=>console.error(e))}
+function sync(){if(!DB||!S.cur)return;clearTimeout(syncT);syncT=setTimeout(pushNow,800)}
+const ERR={'auth/email-already-in-use':'An account with this email already exists. Sign in instead.','auth/invalid-email':'That email address doesn’t look right.','auth/weak-password':'Use a password of at least 6 characters.','auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with this email. Sign up first.','auth/too-many-requests':'Too many tries. Wait a minute and try again.','auth/network-request-failed':'No internet connection.'};
+const errMsg=e=>ERR[e&&e.code]||'Something went wrong. Please try again.';
+async function login(uid,name){save();S.cur=uid;S.curName=name;Object.assign(S,NEWP(),JSON.parse(JSON.stringify(S.players[uid]||{})));
+  if(DB){app.innerHTML='<div class="wrap"><p class="prompt" style="margin-top:40px">Loading your progress…</p></div>';
+    try{const snap=await Promise.race([DB.collection('players').doc(uid).get(),new Promise((_,r)=>setTimeout(()=>r(new Error('slow')),10000))]);
+      if(S.cur!==uid)return;if(snap.exists){const d=snap.data();STAT.forEach(k=>{if(d[k]!=null)S[k]=JSON.parse(JSON.stringify(d[k]))})}else pushNow()}catch(e){console.error(e)}}
+  save();hud();route()}
+async function notify(name,email){if(WEB3FORMS_KEY.startsWith('PASTE'))return;try{await fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({access_key:WEB3FORMS_KEY,subject:'New player signed up to Cell Lab Arcade',from_name:'Cell Lab Arcade',name,email,message:`${name} (${email}) just created an account.`})})}catch(e){}}
+let gMode='up';
+function gate(){
+  const inp='width:100%;font-size:17px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);min-height:48px;background:var(--bg);color:var(--ink)';
+  app.innerHTML=`<section class="hero"><div class="wrap"><div><h1>Welcome to Cell Lab Arcade</h1><p>Create a free account to play. Your score, streak and progress are saved to your account, so you carry on where you stopped on any phone or computer.</p><p><a href="#about" style="color:var(--sun);font-weight:800">Who made this game?</a></p></div>
+  <div style="background:var(--card);color:var(--ink);border-radius:20px;padding:20px">
+  ${AUTH?'':(typeof firebase==='undefined'?'<p class="no">Sign-up only works once the game is on your website. This preview can’t load Firebase.</p>':'<p class="no">Accounts are not set up yet: paste the Firebase settings into this file (see the setup guide).</p>')}
+  <div class="tabs"><button data-m="up" class="${gMode==='up'?'on':''}">Sign up</button><button data-m="in" class="${gMode==='in'?'on':''}">Sign in</button></div>
+  <form id="gForm">${gMode==='up'?`<label for="gName" style="font-weight:800">Your name</label><input id="gName" type="text" maxlength="40" autocomplete="name" required style="${inp}">`:''}
+  <label for="gEmail" style="font-weight:800;display:block;margin-top:10px">Email</label><input id="gEmail" type="email" autocomplete="email" required style="${inp}">
+  <label for="gPass" style="font-weight:800;display:block;margin-top:10px">Password</label><input id="gPass" type="password" minlength="6" autocomplete="${gMode==='up'?'new-password':'current-password'}" required style="${inp}">
+  ${gMode==='up'?`<label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:15px"><input id="gOk" type="checkbox" required style="width:22px;height:22px;flex:none"> I agree that my name and email are sent to the game’s creator so she knows who signed up. They are not shared with anyone else.</label>`:''}
+  <div class="row"><button class="btn pk big" type="submit">${gMode==='up'?'Create account':'Sign in'}</button>${gMode==='in'?'<button class="btn alt" type="button" id="gReset">Forgot password?</button>':''}</div>
+  <p id="gFb" style="min-height:24px;font-weight:800"></p></form></div></div></section>`;
+  const $=i=>document.getElementById(i),fb=t=>$('gFb').textContent=t;
+  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{gMode=b.dataset.m;gate()});
+  if($('gReset'))$('gReset').onclick=async()=>{const em=$('gEmail').value.trim();if(!em)return fb('Type your email first.');if(!AUTH)return fb('Accounts are not set up yet.');try{await AUTH.sendPasswordResetEmail(em);fb('Check your inbox for a reset link.')}catch(e){fb(errMsg(e))}};
+  $('gForm').onsubmit=async e=>{e.preventDefault();if(!AUTH)return fb('Accounts are not set up yet.');const em=$('gEmail').value.trim(),pw=$('gPass').value;fb('Please wait…');
+    try{if(gMode==='up'){const nm=$('gName').value.trim();const c=await AUTH.createUserWithEmailAndPassword(em,pw);await c.user.updateProfile({displayName:nm});await notify(nm,em);login(c.user.uid,nm)}
+    else await AUTH.signInWithEmailAndPassword(em,pw)}catch(err){fb(errMsg(err))}};
+}
+
+// ---------- Router ----------
+function route(){
+  const h=location.hash.slice(1);
+  document.getElementById('nav').innerHTML=`<a href="#" class="${h?'':'on'}">Home</a>`+LESSONS.map(l=>`<a href="#${l.id}" class="${h.split('-')[0]===l.id?'on':''}">${l.short}</a>`).join('')+`<a href="#editor" class="${h==='editor'?'on':''}">Quiz editor</a><a href="#about" class="${h==='about'?'on':''}">Info</a>`;
+  if(!S.cur&&h!=='about'){gate();scrollTo(0,0);return}
+  if(!h)home();else if(h==='editor')editor();else if(h==='about')about();
+  else if(h==='mixed')quizPage('Mixed quiz: all lessons','#',()=>bank().map(toMcq));
+  else{const[l,p]=h.split('-'),L=LN(l);if(!L)home();else if(!p)lesson(L);else if(p==='quiz')quizPage(`Lesson quiz: ${L.name}`,'#'+L.id,()=>bank().filter(b=>b.l===L.id).map(toMcq));else{const P=PN(l,p);P?procPage(L,P):lesson(L)}}
+  scrollTo(0,0);
+}
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-ef]');if(a){const[l,p]=a.dataset.ef.split('|');EF={l,p,edit:null}}});
+addEventListener('hashchange',route);
+document.getElementById('hUser').onclick=async()=>{if(AUTH&&S.cur){await pushNow();AUTH.signOut()}else route()};
+function start(d){let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}S=Object.assign(fresh(),saved,d&&d.S?d.S:{});S.cur='';Object.assign(S,NEWP());hud();route();
+  AUTH&&AUTH.onAuthStateChanged(u=>{if(u){if(S.cur!==u.uid)login(u.uid,u.displayName||u.email)}else{if(S.cur){save();S.cur='';Object.assign(S,NEWP());save();hud()}route()}});window.claude?.hot?.snapshot?.(()=>({S}))}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}</script>
+</body></html>
