@@ -26,6 +26,11 @@ button{cursor:pointer}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2e1a5e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body>
 <style>
@@ -45,7 +50,7 @@ nav a.on,nav a:hover{background:#ffffff22;color:#fff}
 <header><div class="wrap">
 <a class="brand" href="#"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><circle cx="13" cy="20" r="11" fill="#ff7aa6"/><circle cx="27" cy="20" r="11" fill="#a68cf2" opacity=".9"/><path d="M10 14q3 6 0 12M16 14q-3 6 0 12M24 14q3 6 0 12M30 14q-3 6 0 12" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><b>Cell Lab Arcade</b></a>
 <nav id="nav"></nav>
-<div class="hud"><button class="pill" id="hUser" style="border:0;color:#fff;min-height:36px">Sign in</button><span class="pill score" id="hScore">0 pts</span><span class="pill" id="hStreak">Streak 0</span><span class="pill" id="hAcc">0 ✓ · 0 ✗</span></div>
+<div class="hud"><button class="pill" id="hInstall" hidden style="border:0;color:#2a1a00;background:var(--sun);min-height:36px">Install app</button><button class="pill" id="hUser" style="border:0;color:#fff;min-height:36px">Sign in</button><span class="pill score" id="hScore">0 pts</span><span class="pill" id="hStreak">Streak 0</span><span class="pill" id="hAcc">0 ✓ · 0 ✗</span></div>
 </div></header>
 <style>
 main{padding-bottom:60px}
@@ -739,4 +744,11 @@ function start(d){let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||'
   AUTH&&AUTH.onAuthStateChanged(u=>{if(u){if(S.cur!==u.uid)login(u.uid,u.displayName||u.email)}else{if(S.cur){save();S.cur='';Object.assign(S,NEWP());save();hud()}route()}});window.claude?.hot?.snapshot?.(()=>({S}))}
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }</script>
+<script>
+{let ev=null;const b=document.getElementById('hInstall');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;b.hidden=false});
+b.onclick=async()=>{if(!ev)return;ev.prompt();await ev.userChoice;ev=null;b.hidden=true};
+addEventListener('appinstalled',()=>{b.hidden=true});
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+</script>
 </body></html>
